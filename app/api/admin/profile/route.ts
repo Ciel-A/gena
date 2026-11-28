@@ -28,6 +28,15 @@ export async function PUT(request: Request) {
     const polaroidAssetRef =
       profile.polaroidImage?.asset?._ref || profile.polaroidImage?.asset?._id;
 
+    const heroFocalX =
+      typeof profile.heroFocalX === "number" ? profile.heroFocalX : 50;
+    const heroFocalY =
+      typeof profile.heroFocalY === "number" ? profile.heroFocalY : 50;
+    const polaroidFocalX =
+      typeof profile.polaroidFocalX === "number" ? profile.polaroidFocalX : 50;
+    const polaroidFocalY =
+      typeof profile.polaroidFocalY === "number" ? profile.polaroidFocalY : 30;
+
     const doc = {
       _id: "profile",
       _type: "profile",
@@ -40,11 +49,22 @@ export async function PUT(request: Request) {
       availableForBooking: Boolean(profile.availableForBooking),
       bookingStatusText: profile.bookingStatusText || "",
       bookingLocation: profile.bookingLocation || "",
+      heroFocalX,
+      heroFocalY,
+      polaroidFocalX,
+      polaroidFocalY,
       ...(heroAssetRef
         ? {
             heroImage: {
               _type: "image",
               asset: { _type: "reference", _ref: heroAssetRef },
+              hotspot: {
+                _type: "sanity.imageHotspot",
+                x: Number((heroFocalX / 100).toFixed(4)),
+                y: Number((heroFocalY / 100).toFixed(4)),
+                height: 1,
+                width: 1,
+              },
             },
           }
         : {}),
@@ -54,6 +74,13 @@ export async function PUT(request: Request) {
             polaroidImage: {
               _type: "image",
               asset: { _type: "reference", _ref: polaroidAssetRef },
+              hotspot: {
+                _type: "sanity.imageHotspot",
+                x: Number((polaroidFocalX / 100).toFixed(4)),
+                y: Number((polaroidFocalY / 100).toFixed(4)),
+                height: 1,
+                width: 1,
+              },
             },
           }
         : {}),
@@ -81,6 +108,11 @@ export async function PUT(request: Request) {
         whatsapp: profile.contact?.whatsapp || "",
         instagram: profile.contact?.instagram || "",
       },
+      compCardPhotos: Array.isArray(profile.compCardPhotos)
+        ? profile.compCardPhotos
+            .filter((u): u is string => typeof u === "string" && Boolean(u.trim()))
+            .slice(0, 4)
+        : [],
     };
 
     await writeClient.createOrReplace(doc);

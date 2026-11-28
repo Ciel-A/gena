@@ -71,6 +71,30 @@ export const profileSchema = defineType({
       ],
     }),
     defineField({
+      name: "heroFocalX",
+      title: "Punto Focal X Hero (0 a 100)",
+      type: "number",
+      initialValue: 50,
+    }),
+    defineField({
+      name: "heroFocalY",
+      title: "Punto Focal Y Hero (0 a 100)",
+      type: "number",
+      initialValue: 50,
+    }),
+    defineField({
+      name: "polaroidFocalX",
+      title: "Punto Focal X Polaroid (0 a 100)",
+      type: "number",
+      initialValue: 50,
+    }),
+    defineField({
+      name: "polaroidFocalY",
+      title: "Punto Focal Y Polaroid (0 a 100)",
+      type: "number",
+      initialValue: 50,
+    }),
+    defineField({
       name: "measurements",
       title: "Medidas Técnicas",
       type: "object",
@@ -116,6 +140,13 @@ export const profileSchema = defineType({
         defineField({ name: "whatsapp", title: "WhatsApp (con código de país)", type: "string" }),
         defineField({ name: "instagram", title: "URL o Usuario de Instagram", type: "string" }),
       ],
+    }),
+    defineField({
+      name: "compCardPhotos",
+      title: "Fotografías del Comp Card PDF (Hasta 4 fotos seleccionadas)",
+      type: "array",
+      of: [defineArrayMember({ type: "string" })],
+      validation: (rule) => rule.max(4),
     }),
   ],
 });

@@ -8,7 +8,11 @@ import { SplitText } from "./reactbits/SplitText";
 import { Magnet } from "./reactbits/Magnet";
 import { FadeContent } from "./reactbits/FadeContent";
 import { EditorialImage } from "./EditorialImage";
-import { siteConfig } from "@/lib/siteConfig";
+import { useLanguage } from "./LanguageProvider";
+import { formatCategoryLabel, siteConfig } from "@/lib/siteConfig";
+import { translateCategory } from "@/lib/i18n";
+import { formatMeasurement } from "@/lib/measurements";
+import { trackEvent } from "@/lib/track";
 import type { AlbumCategory, AlbumData, ProfileData } from "@/lib/types";
 
 interface HomePortfolioClientProps {
@@ -20,14 +24,37 @@ export function HomePortfolioClient({
   profile,
   albums,
 }: HomePortfolioClientProps) {
+  const { t, lang } = useLanguage();
+  const categoryLabel = (c: string) =>
+    translateCategory(c, lang, formatCategoryLabel);
   const [activeCategory, setActiveCategory] = useState<"all" | AlbumCategory>(
     "all"
   );
 
+  // Dynamically derive unique categories that have at least 1 visible album
+  const dynamicCategories = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const album of albums) {
+      const cat = (album.category || "editorial").trim();
+      if (!cat) continue;
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([id, count]) => ({
+      id,
+      count,
+    }));
+  }, [albums]);
+
+  const effectiveCategory =
+    activeCategory === "all" ||
+    dynamicCategories.some((c) => c.id === activeCategory)
+      ? activeCategory
+      : "all";
+
   const filteredAlbums =
-    activeCategory === "all"
+    effectiveCategory === "all"
       ? albums
-      : albums.filter((album) => album.category === activeCategory);
+      : albums.filter((album) => album.category === effectiveCategory);
 
   const scrollToAlbums = () => {
     const target = document.getElementById("albumes-grid");
@@ -42,13 +69,19 @@ export function HomePortfolioClient({
       ? profile.specialties
       : siteConfig.defaultSpecialties;
   const heroImage = profile.heroImageUrl.trim();
-  const heightValue = profile.measurements.height.trim();
-  const bustNum = profile.measurements.bust.replace(/[^\d]/g, "");
-  const waistNum = profile.measurements.waist.replace(/[^\d]/g, "");
-  const hipsNum = profile.measurements.hips.replace(/[^\d]/g, "");
-  const hasCompactStats = Boolean(bustNum && waistNum && hipsNum);
+  const heightValue = formatMeasurement(
+    profile.measurements.height,
+    "height",
+    lang
+  );
+  const bustVal = formatMeasurement(profile.measurements.bust, "body", lang);
+  const waistVal = formatMeasurement(profile.measurements.waist, "body", lang);
+  const hipsVal = formatMeasurement(profile.measurements.hips, "body", lang);
+  const stripUnit = (v: string) =>
+    lang === "en" ? v : v.replace(/\s*cm\.?$/i, "");
+  const hasCompactStats = Boolean(bustVal && waistVal && hipsVal);
   const compactStats = hasCompactStats
-    ? `${bustNum} - ${waistNum} - ${hipsNum}`
+    ? `${stripUnit(bustVal)} - ${stripUnit(waistVal)} - ${stripUnit(hipsVal)}`
     : "";
 
   const email = profile.contact.email.trim();
@@ -56,76 +89,111 @@ export function HomePortfolioClient({
 
   return (
     <div className="flex flex-col w-full">
-      {/* 1. Editorial Hero Section (88vh bleeding under translucent navbar) */}
-      <section className="relative w-full h-[88vh] min-h-[640px] -mt-20 overflow-hidden bg-[#111111] flex items-end justify-between px-margin-mobile md:px-margin pb-space-lg">
-        {heroImage ? (
-          <div className="absolute inset-0 w-full h-full overflow-hidden">
-            <EditorialImage
-              src={heroImage}
-              alt={`Retrato editorial principal de ${displayName}`}
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-center brightness-[0.92] contrast-[1.05] transition-transform duration-1000 ease-out hover:scale-[1.015]"
-            />
-          </div>
-        ) : (
-          /* Minimalist Studio Architectural Canvas when no Hero photo is uploaded yet */
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full bg-[#111111]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)",
-              backgroundSize: "96px 96px",
-            }}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/15 pointer-events-none" />
-
-        <div className="relative z-10 w-full flex flex-col md:flex-row md:items-end justify-between gap-space-md pt-32">
-          <div className="max-w-3xl">
-            <span className="font-label-caps uppercase tracking-[0.25em] text-white/80 mb-space-xs block">
-              {profile.tagline.trim() || siteConfig.heroKicker}
-            </span>
-            <SplitText
-              text={displayName}
-              as="h1"
-              className="font-display-editorial text-white uppercase leading-none"
-            />
-            <p className="font-label-caps text-white/90 tracking-[0.2em] mt-space-sm uppercase">
-              {displaySpecialties.join(" · ")}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-space-lg self-end md:self-auto">
-            {(heightValue || compactStats) && (
-              <div className="hidden md:flex flex-col items-end text-right">
-                {heightValue && (
-                  <span className="font-label-sm uppercase tracking-widest text-white/85">
-                    ALTURA · {heightValue.toUpperCase()}
-                  </span>
-                )}
-                {compactStats && (
-                  <span className="font-label-sm uppercase tracking-widest text-white/75 mt-0.5">
-                    MEDIDAS · {compactStats}
-                  </span>
-                )}
+      {/* 1. Split Editorial Hero Section (50/50 Desktop, Stacked Mobile without cropping) */}
+      <section className="relative w-full min-h-[calc(100vh-5rem)] bg-surface border-b border-outline-variant/25 px-margin-mobile md:px-margin py-space-md md:py-space-lg flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-space-lg lg:gap-space-xl items-center">
+          {/* Mobile: Photo Stacked on Top (order-1) / Desktop: Right 50% (lg:order-2 lg:col-span-6) */}
+          <div className="order-1 lg:order-2 lg:col-span-6 w-full flex items-center justify-center">
+            {heroImage ? (
+              <div className="relative w-full flex items-center justify-center bg-surface-container-lowest border border-outline-variant/25 p-2 sm:p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={heroImage}
+                  alt={`${t("heroAlt")} ${displayName}`}
+                  className="w-auto h-auto max-w-full max-h-[72vh] lg:max-h-[82vh] object-contain mx-auto block select-none transition-transform duration-700 ease-out"
+                />
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="w-full aspect-[3/4] max-h-[75vh] bg-surface-container-low border border-outline-variant/30 flex flex-col items-center justify-center p-8 text-center"
+              >
+                <div className="w-10 h-px bg-outline-variant mb-3" />
+                <span className="font-label-sm uppercase tracking-[0.22em] text-on-surface-variant">
+                  {t("heroCoverPending")}
+                </span>
               </div>
             )}
+          </div>
 
-            <button
-              type="button"
-              onClick={scrollToAlbums}
-              className="flex flex-col items-center gap-2 text-white group cursor-pointer"
-            >
-              <span className="font-label-sm tracking-[0.25em] uppercase text-white/75 group-hover:text-white transition-colors">
-                SCROLL
+          {/* Mobile: Text Below Photo (order-2) / Desktop: Left 50% (lg:order-1 lg:col-span-6) */}
+          <div className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-center items-start gap-space-md">
+            <div>
+              <span className="font-label-caps uppercase tracking-[0.25em] text-secondary mb-space-xs block">
+                {profile.tagline.trim() || t("heroKicker")}
               </span>
-              <div className="w-px h-10 bg-white/35 group-hover:bg-white transition-colors relative overflow-hidden">
-                <div className="w-full h-1/2 bg-white animate-pulse" />
+              <SplitText
+                text={displayName}
+                as="h1"
+                className="font-display-editorial text-on-surface uppercase leading-none"
+              />
+              <p className="font-label-caps text-on-surface-variant tracking-[0.2em] mt-space-sm uppercase">
+                {displaySpecialties.join(" · ")}
+              </p>
+            </div>
+
+            {/* Cities / Booking Status & Technical Specs */}
+            <div className="w-full pt-space-sm border-t border-outline-variant/25 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2 font-label-sm uppercase tracking-widest text-on-surface-variant">
+                <span>
+                  {profile.bookingLocation.trim() || t("tickerCities")}
+                </span>
               </div>
-            </button>
+
+              <div className="flex items-center gap-space-sm text-on-surface font-label-caps uppercase">
+                <span className="relative flex h-2 w-2">
+                  {profile.availableForBooking && (
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex rounded-full h-2 w-2 ${
+                      profile.availableForBooking
+                        ? "bg-emerald-500"
+                        : "bg-outline-variant"
+                    }`}
+                  />
+                </span>
+                <span className="tracking-[0.15em]">
+                  {profile.bookingStatusText.trim() ||
+                    t("defaultBookingStatus")}
+                </span>
+              </div>
+
+              {(heightValue || compactStats) && (
+                <div className="flex flex-wrap items-center gap-4 pt-1 font-label-sm uppercase tracking-widest text-on-surface-variant">
+                  {heightValue && (
+                    <span>
+                      {t("height")} · {heightValue.toUpperCase()}
+                    </span>
+                  )}
+                  {compactStats && (
+                    <span>
+                      {t("measurementsShort")} · {compactStats}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Primary Editorial CTAs */}
+            <div className="flex flex-wrap items-center gap-space-sm pt-2">
+              <Magnet strength={0.2}>
+                <button
+                  type="button"
+                  onClick={scrollToAlbums}
+                  className="font-label-caps uppercase tracking-widest px-space-md py-3.5 bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors cursor-pointer"
+                >
+                  {t("exploreAlbums")}
+                </button>
+              </Magnet>
+
+              <Link
+                href="/medidas"
+                className="font-label-caps uppercase tracking-widest px-space-md py-3.5 bg-surface text-on-surface border border-outline-variant/50 hover:border-on-surface transition-colors"
+              >
+                {t("measurementsCompCard")}
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -134,10 +202,10 @@ export function HomePortfolioClient({
       <section className="w-full bg-surface-container-low border-b border-outline-variant/25 px-margin-mobile md:px-margin py-4">
         <div className="flex flex-wrap items-center justify-between gap-4 font-label-caps uppercase tracking-widest text-on-surface-variant">
           <div className="flex items-center gap-space-md">
-            <span>{siteConfig.tickerCities}</span>
+            <span>{t("tickerCities")}</span>
             <span className="hidden sm:inline text-outline-variant">•</span>
             <span className="hidden sm:inline">
-              {siteConfig.tickerAvailability}
+              {t("tickerAvailability")}
             </span>
           </div>
 
@@ -155,8 +223,7 @@ export function HomePortfolioClient({
               />
             </span>
             <span className="tracking-[0.15em]">
-              {profile.bookingStatusText.trim() ||
-                siteConfig.defaultBookingStatus}
+              {profile.bookingStatusText.trim() || t("defaultBookingStatus")}
             </span>
           </div>
         </div>
@@ -165,20 +232,27 @@ export function HomePortfolioClient({
       {/* 3. Filter & Archive Header */}
       <section className="w-full px-margin-mobile md:px-margin pt-space-xl pb-space-md flex flex-col items-center">
         <span className="font-label-caps uppercase tracking-[0.25em] text-secondary mb-space-xs text-center">
-          {siteConfig.archiveKicker}
+          {t("archiveKicker")}
         </span>
         <h2 className="font-headline-lg uppercase text-on-surface tracking-tight text-center">
-          {siteConfig.archiveTitle}
+          {t("archiveTitle")}
         </h2>
 
-        {albums.length > 0 && (
+        {albums.length > 0 && dynamicCategories.length > 1 && (
           <div className="mt-space-lg flex flex-wrap items-center justify-center gap-1 md:gap-space-sm bg-surface-container p-1 border border-outline-variant/25">
-            {siteConfig.categories.map((cat) => {
-              const isActive = activeCategory === cat.id;
-              const countLabel =
-                cat.id === "all"
-                  ? `${cat.label} (${albums.length})`
-                  : cat.label;
+            <button
+              type="button"
+              onClick={() => setActiveCategory("all")}
+              className={`font-label-caps uppercase tracking-wider px-space-md py-2.5 transition-all duration-200 cursor-pointer ${
+                effectiveCategory === "all"
+                  ? "bg-primary text-on-primary"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              {`${t("all")} (${albums.length})`}
+            </button>
+            {dynamicCategories.map((cat) => {
+              const isActive = effectiveCategory === cat.id;
 
               return (
                 <button
@@ -191,7 +265,7 @@ export function HomePortfolioClient({
                       : "text-on-surface-variant hover:text-on-surface"
                   }`}
                 >
-                  {countLabel}
+                  {categoryLabel(cat.id)}
                 </button>
               );
             })}
@@ -208,19 +282,19 @@ export function HomePortfolioClient({
           <FadeContent>
             <div className="max-w-3xl mx-auto py-space-xl px-space-md border border-outline-variant/35 bg-surface-container-lowest flex flex-col items-center text-center gap-space-sm">
               <span className="font-label-caps uppercase tracking-[0.28em] text-secondary">
-                {siteConfig.emptyArchiveKicker}
+                {t("emptyArchiveKicker")}
               </span>
               <h3 className="font-headline-lg uppercase text-on-surface tracking-tight">
-                {siteConfig.emptyArchiveTitle}
+                {t("emptyArchiveTitle")}
               </h3>
               <p className="font-body-lg text-on-surface-variant max-w-lg">
-                {siteConfig.emptyArchiveDescription}
+                {t("emptyArchiveDescription")}
               </p>
               <Link
                 href="/admin"
                 className="mt-3 inline-flex items-center gap-1.5 font-label-caps uppercase tracking-widest text-on-surface-variant hover:text-on-surface border-b border-outline-variant hover:border-on-surface pb-1 transition-colors"
               >
-                <span>Cargar primer álbum en CMS</span>
+                <span>{t("uploadFirstAlbum")}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
               </Link>
             </div>
@@ -228,14 +302,14 @@ export function HomePortfolioClient({
         ) : filteredAlbums.length === 0 ? (
           <div className="w-full py-space-xl text-center border border-outline-variant/30 bg-surface-container-low flex flex-col items-center gap-3">
             <p className="font-label-caps uppercase text-on-surface-variant">
-              No hay álbumes publicados en esta categoría.
+              {t("noAlbumsInCategory")}
             </p>
             <button
               type="button"
               onClick={() => setActiveCategory("all")}
               className="font-label-caps uppercase underline underline-offset-4 text-on-surface hover:text-secondary cursor-pointer"
             >
-              Ver todos los álbumes
+              {t("seeAllAlbums")}
             </button>
           </div>
         ) : (
@@ -246,9 +320,12 @@ export function HomePortfolioClient({
             <AnimatePresence mode="popLayout">
               {filteredAlbums.map((album, idx) => {
                 const isOffset = idx % 2 === 1;
-                const categoryText =
-                  siteConfig.categoryLabels[album.category] || album.category;
+                const categoryText = categoryLabel(album.category);
                 const indexFormatted = String(idx + 1).padStart(2, "0");
+                const coverPhoto =
+                  album.photos.find((p) => p.isCover) || album.photos[0];
+                const focalX = coverPhoto?.focalX ?? 50;
+                const focalY = coverPhoto?.focalY ?? 50;
 
                 return (
                   <motion.article
@@ -272,9 +349,12 @@ export function HomePortfolioClient({
                             src={album.coverImageUrl}
                             alt={album.title}
                             fill
-                            emptyLabel="Portada pendiente"
+                            emptyLabel={t("coverPending")}
                             sizes="(max-width: 768px) 100vw, 50vw"
                             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                            style={{
+                              objectPosition: `${focalX}% ${focalY}%`,
+                            }}
                           />
                           <div className="absolute top-4 left-4 z-10">
                             <span className="font-label-caps uppercase tracking-widest px-3 py-1 bg-surface/90 text-on-surface backdrop-blur-sm">
@@ -291,10 +371,10 @@ export function HomePortfolioClient({
                             </h3>
                             <p className="font-label-sm uppercase tracking-widest text-on-surface-variant mt-1">
                               {album.location ? `${album.location} · ` : ""}
-                              {album.photos.length} FOTOGRAFÍAS
+                              {album.photos.length} {t("photographs").toUpperCase()}
                               {album.credits.styling &&
                               album.credits.styling !== "—"
-                                ? ` · ESTILISMO ${album.credits.styling}`
+                                ? ` · ${t("styling").toUpperCase()} ${album.credits.styling}`
                                 : ""}
                             </p>
                           </div>
@@ -318,7 +398,7 @@ export function HomePortfolioClient({
           <section className="w-full px-margin-mobile md:px-margin py-space-xl bg-surface-container-lowest border-y border-outline-variant/25 my-space-lg">
             <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
               <span className="font-label-caps uppercase tracking-[0.3em] text-secondary mb-space-sm">
-                {siteConfig.quoteKicker}
+                {t("quoteKicker")}
               </span>
               <p className="font-headline-lg uppercase tracking-tight text-on-surface leading-tight max-w-3xl">
                 {quoteText}
@@ -343,13 +423,13 @@ export function HomePortfolioClient({
           <div className="bg-surface-container border border-outline-variant/30 p-space-md md:p-space-xl flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg">
             <div className="max-w-2xl">
               <span className="font-label-caps uppercase tracking-[0.2em] text-secondary mb-space-xs block">
-                {siteConfig.representationKicker}
+                {t("representationKicker")}
               </span>
               <h2 className="font-headline-lg uppercase text-on-surface tracking-tight leading-none mb-space-sm">
-                {siteConfig.representationTitle}
+                {t("representationTitle")}
               </h2>
               <p className="font-body-lg text-on-surface-variant leading-relaxed mb-space-md">
-                {siteConfig.representationBody}
+                {t("representationBody")}
               </p>
 
               {profile.agencies.length > 0 && (
@@ -377,30 +457,31 @@ export function HomePortfolioClient({
                   href="/medidas?print=1"
                   className="w-full block font-label-caps uppercase tracking-widest text-center px-space-md py-4 bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors duration-150"
                 >
-                  DESCARGAR COMP CARD (PDF)
+                  {t("downloadCompCardPdf")}
                 </Link>
               </Magnet>
 
               {email ? (
                 <a
                   href={`mailto:${email}?subject=${encodeURIComponent(
-                    `Solicitud de Book Completo — ${displayName}`
+                    `${t("fullBookSubject")} — ${displayName}`
                   )}`}
+                  onClick={() => trackEvent("booking_click")}
                   className="font-label-caps uppercase tracking-widest text-center px-space-md py-4 bg-surface text-on-surface border border-outline-variant/50 hover:bg-primary hover:text-on-primary transition-colors duration-150"
                 >
-                  SOLICITAR BOOK COMPLETO
+                  {t("requestFullBook")}
                 </a>
               ) : (
                 <Link
                   href="/medidas"
                   className="font-label-caps uppercase tracking-widest text-center px-space-md py-4 bg-surface text-on-surface border border-outline-variant/50 hover:bg-primary hover:text-on-primary transition-colors duration-150"
                 >
-                  VER MEDIDAS &amp; BIO
+                  {t("seeMeasurementsBio")}
                 </Link>
               )}
 
               <span className="font-label-sm uppercase tracking-widest text-center text-on-surface-variant pt-2">
-                {siteConfig.compCardUpdatedLabel}
+                {t("compCardUpdatedLabel")}
               </span>
             </div>
           </div>

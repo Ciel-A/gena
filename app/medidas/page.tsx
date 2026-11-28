@@ -17,7 +17,7 @@ export default async function MedidasPage() {
 
   return (
     <Suspense fallback={<div className="min-h-screen bg-surface" />}>
-      <MedidasClient profile={profile} featuredAlbums={albums.slice(0, 2)} />
+      <MedidasClient profile={profile} featuredAlbums={albums} />
     </Suspense>
   );
 }

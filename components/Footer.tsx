@@ -1,13 +1,18 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import type { ProfileData } from "@/lib/types";
 import { siteConfig } from "@/lib/siteConfig";
+import { trackEvent } from "@/lib/track";
+import { useLanguage } from "./LanguageProvider";
 
 interface FooterProps {
   profile: ProfileData;
 }
 
 export function Footer({ profile }: FooterProps) {
+  const { t } = useLanguage();
   const rawInstagram = profile.contact.instagram.trim();
   const instagramUrl = rawInstagram
     ? rawInstagram.startsWith("http")
@@ -40,6 +45,7 @@ export function Footer({ profile }: FooterProps) {
               {email && (
                 <a
                   href={`mailto:${email}`}
+                  onClick={() => trackEvent("booking_click")}
                   className="font-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors"
                 >
                   Email
@@ -50,6 +56,7 @@ export function Footer({ profile }: FooterProps) {
                   href={`https://wa.me/${whatsappClean}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackEvent("booking_click")}
                   className="font-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors"
                 >
                   WhatsApp
@@ -62,13 +69,13 @@ export function Footer({ profile }: FooterProps) {
                 href="/"
                 className="font-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors"
               >
-                Archivo
+                {t("archive")}
               </Link>
               <Link
                 href="/medidas"
                 className="font-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors"
               >
-                Medidas &amp; Bio
+                {t("navMeasurements")}
               </Link>
               <Link
                 href="/admin"
@@ -80,9 +87,22 @@ export function Footer({ profile }: FooterProps) {
           )}
         </div>
 
-        <p className="font-label-sm uppercase tracking-widest text-on-surface-variant">
-          © {currentYear} {brand}. {siteConfig.footerCopyrightSuffix}
-        </p>
+        <div className="flex flex-col md:items-end gap-1.5">
+          <p className="font-label-sm uppercase tracking-widest text-on-surface-variant">
+            © {currentYear} {brand}. {t("rightsReserved")}
+          </p>
+          <p className="font-label-sm uppercase tracking-widest text-on-surface-variant/80">
+            {t("designedBy")}{" "}
+            <a
+              href="https://www.instagram.com/maxi_ciel/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-on-surface hover:text-secondary underline underline-offset-4 decoration-outline-variant/60 hover:decoration-on-surface transition-all duration-300"
+            >
+              Maximiliano Montenegro
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );

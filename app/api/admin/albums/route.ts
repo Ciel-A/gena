@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/auth";
 import { getSanityWriteClient } from "@/sanity/lib/client";
-import type { AlbumData, AlbumPhoto } from "@/lib/types";
+import type { AlbumData, AlbumPhoto, AlbumVisibility } from "@/lib/types";
 
 function slugifyTitle(input: string): string {
   return input
@@ -16,17 +16,28 @@ function slugifyTitle(input: string): string {
 
 function buildSanityPhotoItem(photo: AlbumPhoto, index: number) {
   const assetRef = photo.image?.asset?._ref || photo.image?.asset?._id;
+  const focalX = typeof photo.focalX === "number" ? photo.focalX : 50;
+  const focalY = typeof photo.focalY === "number" ? photo.focalY : 50;
   return {
     _type: "albumPhoto",
     _key: photo._key || `photo-${index}-${Date.now()}`,
-    caption: photo.caption || `Toma ${String(index + 1).padStart(2, "0")}`,
+    caption: typeof photo.caption === "string" ? photo.caption.trim() : "",
     tag: photo.tag || "Editorial · Hi-Res",
     isCover: Boolean(photo.isCover),
+    focalX,
+    focalY,
     ...(assetRef
       ? {
           image: {
             _type: "image",
             asset: { _type: "reference", _ref: assetRef },
+            hotspot: {
+              _type: "sanity.imageHotspot",
+              x: Number((focalX / 100).toFixed(4)),
+              y: Number((focalY / 100).toFixed(4)),
+              height: 1,
+              width: 1,
+            },
           },
         }
       : {}),
@@ -78,6 +89,15 @@ export async function POST(request: Request) {
       album.coverImage?.asset?._ref ||
       album.coverImage?.asset?._id;
 
+    const visibility: AlbumVisibility =
+      album.visibility === "public" ||
+      album.visibility === "unlisted" ||
+      album.visibility === "private"
+        ? album.visibility
+        : album.isVisible === false
+          ? "private"
+          : "public";
+
     const sanityFields = {
       title: album.title.trim(),
       slug: { _type: "slug", current: cleanSlug },
@@ -93,13 +113,27 @@ export async function POST(request: Request) {
         makeup: album.credits?.makeup || "",
         artDirection: album.credits?.artDirection || "",
       },
-      isVisible: Boolean(album.isVisible),
+      visibility,
+      isVisible: visibility === "public",
       order: Number(album.order) || 1,
       ...(coverAssetRef
         ? {
             coverImage: {
               _type: "image",
               asset: { _type: "reference", _ref: coverAssetRef },
+              ...(coverPhoto &&
+              (typeof coverPhoto.focalX === "number" ||
+                typeof coverPhoto.focalY === "number")
+                ? {
+                    hotspot: {
+                      _type: "sanity.imageHotspot",
+                      x: Number(((coverPhoto.focalX ?? 50) / 100).toFixed(4)),
+                      y: Number(((coverPhoto.focalY ?? 50) / 100).toFixed(4)),
+                      height: 1,
+                      width: 1,
+                    },
+                  }
+                : {}),
             },
           }
         : {}),
@@ -116,12 +150,19 @@ export async function POST(request: Request) {
       savedDoc = await writeClient.create({
         _type: "album",
         ...sanityFields,
+        views: 0,
       });
     } else {
+      // Preserve the automatic view counter across full document replacements
+      const existingViews = await writeClient.fetch<number | null>(
+        `*[_id == $id][0].views`,
+        { id: album._id }
+      );
       savedDoc = await writeClient.createOrReplace({
         _id: album._id,
         _type: "album",
         ...sanityFields,
+        views: typeof existingViews === "number" ? existingViews : 0,
       });
     }
 
@@ -147,12 +188,30 @@ export async function PATCH(request: Request) {
 
   try {
     const body = (await request.json()) as {
-      _id: string;
-      isVisible: boolean;
+      _id?: string;
+      isVisible?: boolean;
+      visibility?: AlbumVisibility;
       slug?: string;
       fallbackAlbum?: AlbumData;
+      orders?: { _id: string; order: number }[];
     };
 
+    const writeClient = getSanityWriteClient();
+
+    // Case A: Batch reorder albums
+    if (Array.isArray(body.orders) && body.orders.length > 0) {
+      const tx = writeClient.transaction();
+      for (const item of body.orders) {
+        if (item._id && !item._id.startsWith("new-")) {
+          tx.patch(item._id, (p) => p.set({ order: Number(item.order) || 1 }));
+        }
+      }
+      await tx.commit();
+      revalidatePortfolioPaths([]);
+      return NextResponse.json({ ok: true });
+    }
+
+    // Case B: Update visibility (3-state or legacy boolean)
     if (!body._id) {
       return NextResponse.json(
         { error: "Falta el identificador del álbum." },
@@ -160,7 +219,16 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const writeClient = getSanityWriteClient();
+    const nextVisibility: AlbumVisibility =
+      body.visibility === "public" ||
+      body.visibility === "unlisted" ||
+      body.visibility === "private"
+        ? body.visibility
+        : body.isVisible === false
+          ? "private"
+          : "public";
+    const nextIsVisible = nextVisibility === "public";
+
     const existing = await writeClient.getDocument(body._id);
 
     if (!existing && body.fallbackAlbum) {
@@ -177,23 +245,31 @@ export async function PATCH(request: Request) {
         usage: fb.usage,
         description: fb.description,
         credits: fb.credits,
-        isVisible: body.isVisible,
+        visibility: nextVisibility,
+        isVisible: nextIsVisible,
         order: fb.order,
         coverImageUrlFallback: fb.coverImageUrl,
         photos: fb.photos.map((p, i) => buildSanityPhotoItem(p, i)),
       });
     }
 
-    await writeClient.patch(body._id).set({ isVisible: body.isVisible }).commit();
+    await writeClient
+      .patch(body._id)
+      .set({ visibility: nextVisibility, isVisible: nextIsVisible })
+      .commit();
 
     revalidatePortfolioPaths([body.slug, body.fallbackAlbum?.slug]);
 
-    return NextResponse.json({ ok: true, isVisible: body.isVisible });
+    return NextResponse.json({
+      ok: true,
+      visibility: nextVisibility,
+      isVisible: nextIsVisible,
+    });
   } catch (err) {
     const message =
       err instanceof Error
         ? err.message
-        : "Error al actualizar visibilidad en Sanity.";
+        : "Error al actualizar álbum en Sanity.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

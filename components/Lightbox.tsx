@@ -12,6 +12,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { EditorialImage } from "@/components/EditorialImage";
+import { useLanguage } from "@/components/LanguageProvider";
 import type { AlbumPhoto } from "@/lib/types";
 
 interface LightboxProps {
@@ -31,6 +32,7 @@ export function Lightbox({
   onClose,
   onChangeIndex,
 }: LightboxProps) {
+  const { t } = useLanguage();
   const [zoomed, setZoomed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -125,7 +127,7 @@ export function Lightbox({
         <motion.div
           role="dialog"
           aria-modal="true"
-          aria-label="Visor de fotografía en pantalla completa"
+          aria-label={t("lightboxDialog")}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -140,8 +142,10 @@ export function Lightbox({
               </span>
               <span className="hidden md:inline text-[#52525b]">/</span>
               <span className="font-label-caps uppercase tracking-widest text-[#f5f5f5] truncate">
-                TOMA {String(safeIndex + 1).padStart(2, "0")} —{" "}
-                {activePhoto.caption || "LOOKBOOK PRINCIPAL"}
+                {t("shot").toUpperCase()} {String(safeIndex + 1).padStart(2, "0")}
+                {activePhoto.caption?.trim()
+                  ? ` — ${activePhoto.caption.trim()}`
+                  : ""}
               </span>
             </div>
 
@@ -157,7 +161,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={toggleBrowserFullscreen}
-                aria-label="Pantalla completa"
+                aria-label={t("fullscreen")}
                 className="hidden sm:inline-flex items-center gap-1 font-label-caps uppercase text-[#a1a1aa] hover:text-white transition-colors cursor-pointer"
               >
                 {isFullscreen ? (
@@ -171,7 +175,7 @@ export function Lightbox({
                 onClick={handleClose}
                 className="group inline-flex items-center gap-2 font-label-caps uppercase text-[#f5f5f5] hover:text-[#a1a1aa] transition-colors py-1 px-2 cursor-pointer"
               >
-                <span>✕ CERRAR</span>
+                <span>✕ {t("closeLightbox").toUpperCase()}</span>
                 <span className="hidden sm:inline font-label-sm text-[#8e8e8e] group-hover:text-white">
                   [ESC]
                 </span>
@@ -185,7 +189,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={handlePrev}
-                aria-label="Fotografía anterior"
+                aria-label={t("prevPhoto")}
                 className="absolute left-2 md:left-space-md z-20 w-12 h-12 flex items-center justify-center text-white bg-white/10 hover:bg-white/20 border border-white/15 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" strokeWidth={1.6} />
@@ -215,7 +219,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={handleNext}
-                aria-label="Siguiente fotografía"
+                aria-label={t("nextPhoto")}
                 className="absolute right-2 md:right-space-md z-20 w-12 h-12 flex items-center justify-center text-white bg-white/10 hover:bg-white/20 border border-white/15 transition-colors cursor-pointer"
               >
                 <ArrowRight className="w-5 h-5" strokeWidth={1.6} />
@@ -223,12 +227,21 @@ export function Lightbox({
             )}
           </div>
 
+          {/* Epígrafe opcional sutil al pie */}
+          {activePhoto.caption?.trim() && (
+            <div className="w-full text-center px-space-md pb-1 z-20">
+              <p className="font-body-md text-[#d4d4d8] tracking-wide max-w-2xl mx-auto">
+                {activePhoto.caption.trim()}
+              </p>
+            </div>
+          )}
+
           {/* Barra Inferior Técnica del Lightbox */}
           <footer className="w-full flex flex-col sm:flex-row items-center justify-between py-space-xs px-space-sm z-20 gap-2">
             <div className="flex items-center gap-space-md text-[#a1a1aa] font-label-sm uppercase">
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                <span>RGB · Perfil Editorial · Hi-Res</span>
+                <span>{t("hiResProfile")}</span>
               </span>
               {activePhoto.tag && (
                 <span className="hidden md:inline">{activePhoto.tag}</span>
@@ -244,7 +257,7 @@ export function Lightbox({
                 {zoomed ? (
                   <>
                     <ZoomOut className="w-4 h-4" strokeWidth={1.6} />
-                    <span>Ajustar Vista</span>
+                    <span>{t("fitView")}</span>
                   </>
                 ) : (
                   <>
@@ -264,9 +277,7 @@ export function Lightbox({
               >
                 <Download className="w-4 h-4" strokeWidth={1.6} />
                 <span>
-                  {downloading
-                    ? "Preparando archivo..."
-                    : "Descargar para Prensa (Hi-Res)"}
+                  {downloading ? t("preparingFile") : t("downloadPress")}
                 </span>
               </button>
             </div>

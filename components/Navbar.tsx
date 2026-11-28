@@ -3,11 +3,23 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Check, Copy, Menu, MessageCircle, User, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  Link2,
+  Mail,
+  Menu,
+  MessageCircle,
+  User,
+  X,
+} from "lucide-react";
 import { Magnet } from "./reactbits/Magnet";
 import { ThemeToggle } from "./ThemeToggle";
+import { LanguageToggle, useLanguage } from "./LanguageProvider";
 import type { ProfileData } from "@/lib/types";
 import { siteConfig } from "@/lib/siteConfig";
+import { trackEvent } from "@/lib/track";
 
 interface NavbarProps {
   profile: ProfileData;
@@ -15,19 +27,32 @@ interface NavbarProps {
 
 export function Navbar({ profile }: NavbarProps) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedBookLink, setCopiedBookLink] = useState(false);
 
   const brand = profile.name.trim() || siteConfig.brandName;
   const email = profile.contact.email.trim();
   const whatsappClean = profile.contact.whatsapp.replace(/[^\d]/g, "");
   const hasContactMethods = Boolean(email || whatsappClean);
 
+  const bookingMessage = t("bookingMessage");
+
+  const openContact = () => {
+    setContactOpen(true);
+    trackEvent("booking_click");
+  };
+
   const whatsappHref = whatsappClean
-    ? `https://wa.me/${whatsappClean}?text=${encodeURIComponent(
-        `Hola, escribo por una consulta de booking / disponibilidad para ${brand}.`
-      )}`
+    ? `https://wa.me/${whatsappClean}?text=${encodeURIComponent(bookingMessage)}`
+    : "";
+
+  const emailHref = email
+    ? `mailto:${email}?subject=${encodeURIComponent(
+        `Booking / Casting — ${brand}`
+      )}&body=${encodeURIComponent(bookingMessage)}`
     : "";
 
   const handleCopyEmail = async () => {
@@ -35,6 +60,14 @@ export function Navbar({ profile }: NavbarProps) {
       await navigator.clipboard.writeText(email);
       setCopied(true);
       setTimeout(() => setCopied(false), 2400);
+    }
+  };
+
+  const handleCopyBookLink = async () => {
+    if (typeof window !== "undefined" && navigator.clipboard) {
+      await navigator.clipboard.writeText(window.location.origin);
+      setCopiedBookLink(true);
+      setTimeout(() => setCopiedBookLink(false), 2400);
     }
   };
 
@@ -59,7 +92,7 @@ export function Navbar({ profile }: NavbarProps) {
                     : "text-on-surface-variant hover:text-on-surface"
                 }`}
               >
-                Álbumes
+                {t("navAlbums")}
               </Link>
               <Link
                 href="/medidas"
@@ -69,18 +102,20 @@ export function Navbar({ profile }: NavbarProps) {
                     : "text-on-surface-variant hover:text-on-surface"
                 }`}
               >
-                Medidas &amp; Bio
+                {t("navMeasurements")}
               </Link>
               <Magnet strength={0.26} maxOffset={8}>
                 <button
                   type="button"
-                  onClick={() => setContactOpen(true)}
+                  onClick={openContact}
                   className="font-label-caps uppercase px-space-md py-2.5 rounded-full bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors cursor-pointer"
                 >
-                  Contacto
+                  {t("navContact")}
                 </button>
               </Magnet>
             </nav>
+
+            <LanguageToggle className="hidden sm:inline-flex" />
 
             <ThemeToggle />
 
@@ -96,7 +131,7 @@ export function Navbar({ profile }: NavbarProps) {
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label="Abrir menú"
+              aria-label={t("navOpenMenu")}
               className="md:hidden w-8 h-8 flex items-center justify-center text-on-surface"
             >
               {mobileOpen ? (
@@ -116,31 +151,34 @@ export function Navbar({ profile }: NavbarProps) {
               onClick={() => setMobileOpen(false)}
               className="font-label-caps uppercase py-2 text-on-surface"
             >
-              Álbumes
+              {t("navAlbums")}
             </Link>
             <Link
               href="/medidas"
               onClick={() => setMobileOpen(false)}
               className="font-label-caps uppercase py-2 text-on-surface"
             >
-              Medidas &amp; Bio
+              {t("navMeasurements")}
             </Link>
             <Link
               href="/admin"
               onClick={() => setMobileOpen(false)}
               className="font-label-caps uppercase py-2 text-on-surface-variant"
             >
-              Panel CMS (/admin)
+              {t("navCms")}
             </Link>
+            <div className="py-2">
+              <LanguageToggle />
+            </div>
             <button
               type="button"
               onClick={() => {
                 setMobileOpen(false);
-                setContactOpen(true);
+                openContact();
               }}
               className="font-label-caps uppercase py-3 px-space-md bg-primary text-on-primary text-center mt-2"
             >
-              Contacto Directo
+              {t("navContactDirect")}
             </button>
           </div>
         )}
@@ -162,7 +200,7 @@ export function Navbar({ profile }: NavbarProps) {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="font-label-caps uppercase tracking-widest text-secondary block mb-1">
-                  Booking &amp; Representación
+                  {t("bookingKicker")}
                 </span>
                 <h2 className="font-headline-md uppercase text-on-surface">
                   {brand}
@@ -171,7 +209,7 @@ export function Navbar({ profile }: NavbarProps) {
               <button
                 type="button"
                 onClick={() => setContactOpen(false)}
-                aria-label="Cerrar"
+                aria-label={t("close")}
                 className="text-on-surface-variant hover:text-on-surface p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" strokeWidth={1.5} />
@@ -179,10 +217,8 @@ export function Navbar({ profile }: NavbarProps) {
             </div>
 
             <p className="font-body-md text-on-surface-variant">
-              {profile.bookingLocation.trim() ||
-                siteConfig.defaultBookingLocation}
-              . Para opciones comerciales, pasarela, editoriales y solicitud de
-              tarifas:
+              {profile.bookingLocation.trim() || t("defaultBookingLocation")}.{" "}
+              {t("contactIntro")}
             </p>
 
             {profile.agencies.length > 0 && (
@@ -203,55 +239,87 @@ export function Navbar({ profile }: NavbarProps) {
               </div>
             )}
 
-            {hasContactMethods ? (
-              <div className="flex flex-col gap-2.5 pt-2">
-                {whatsappClean && (
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors py-3.5 px-space-md font-label-caps uppercase flex items-center justify-center gap-2"
-                  >
-                    <MessageCircle className="w-4 h-4" strokeWidth={1.6} />
-                    <span>Enviar WhatsApp Directo</span>
-                  </a>
-                )}
+            <div className="flex flex-col gap-2.5 pt-2">
+              {hasContactMethods ? (
+                <>
+                  {whatsappClean && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent("booking_click")}
+                      className="w-full bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors py-3.5 px-space-md font-label-caps uppercase flex items-center justify-center gap-2"
+                    >
+                      <MessageCircle className="w-4 h-4" strokeWidth={1.6} />
+                      <span>{t("whatsappBooking")}</span>
+                    </a>
+                  )}
 
-                {email && (
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="w-full bg-surface text-on-surface border border-on-surface hover:bg-primary hover:text-on-primary transition-colors py-3.5 px-space-md font-label-caps uppercase flex items-center justify-center gap-2 cursor-pointer"
+                  {email && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <a
+                        href={emailHref}
+                        onClick={() => trackEvent("booking_click")}
+                        className="w-full bg-surface text-on-surface border border-on-surface hover:bg-primary hover:text-on-primary transition-colors py-3.5 px-space-sm font-label-caps uppercase flex items-center justify-center gap-2 text-center"
+                      >
+                        <Mail className="w-4 h-4" strokeWidth={1.6} />
+                        <span>{t("sendEmail")}</span>
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyEmail}
+                        className="w-full bg-surface text-on-surface border border-outline-variant/60 hover:border-on-surface transition-colors py-3.5 px-space-sm font-label-caps uppercase flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {copied ? (
+                          <>
+                            <Check className="w-4 h-4" strokeWidth={1.8} />
+                            <span>{t("emailCopied")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-4 h-4" strokeWidth={1.6} />
+                            <span>{t("copyEmail")}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="bg-surface-container-low border border-outline-variant/35 p-4 flex items-center justify-between gap-4">
+                  <span className="font-label-sm uppercase tracking-wider text-on-surface-variant">
+                    {t("contactPending")}
+                  </span>
+                  <Link
+                    href="/admin"
+                    onClick={() => setContactOpen(false)}
+                    className="font-label-caps uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1"
                   >
-                    {copied ? (
-                      <>
-                        <Check className="w-4 h-4" strokeWidth={1.8} />
-                        <span>Email Copiado: {email}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" strokeWidth={1.6} />
-                        <span>Copiar Email ({email})</span>
-                      </>
-                    )}
-                  </button>
+                    <span>CMS</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleCopyBookLink}
+                className="w-full bg-surface-container-low text-on-surface border border-outline-variant/40 hover:border-on-surface transition-colors py-3 px-space-md font-label-caps uppercase flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copiedBookLink ? (
+                  <>
+                    <Check className="w-4 h-4" strokeWidth={1.8} />
+                    <span>{t("copied")}</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-4 h-4" strokeWidth={1.6} />
+                    <span>{t("copyBookLink")}</span>
+                  </>
                 )}
-              </div>
-            ) : (
-              <div className="bg-surface-container-low border border-outline-variant/35 p-4 flex items-center justify-between gap-4">
-                <span className="font-label-sm uppercase tracking-wider text-on-surface-variant">
-                  Canales de contacto en configuración
-                </span>
-                <Link
-                  href="/admin"
-                  onClick={() => setContactOpen(false)}
-                  className="font-label-caps uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1"
-                >
-                  <span>CMS</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            )}
+              </button>
+            </div>
           </div>
         </div>
       )}

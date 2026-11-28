@@ -44,5 +44,13 @@ export const siteConfig = {
     campanas: "CAMPAÑAS",
     pasarela: "PASARELA",
     digitals: "DIGITALS / POLAS",
-  } satisfies Record<AlbumCategory, string>,
+  } as Record<string, string>,
 } as const;
+
+export function formatCategoryLabel(category: string): string {
+  const key = category.trim().toLowerCase();
+  if (siteConfig.categoryLabels[key]) {
+    return siteConfig.categoryLabels[key];
+  }
+  return category.trim().toUpperCase() || "EDITORIAL";
+}

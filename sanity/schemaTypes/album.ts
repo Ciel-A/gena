@@ -22,15 +22,6 @@ export const albumSchema = defineType({
       name: "category",
       title: "Categoría",
       type: "string",
-      options: {
-        list: [
-          { title: "Editorial", value: "editorial" },
-          { title: "Campañas", value: "campanas" },
-          { title: "Pasarela", value: "pasarela" },
-          { title: "Digitals / Polas", value: "digitals" },
-        ],
-        layout: "radio",
-      },
       validation: (rule) => rule.required(),
     }),
     defineField({
@@ -71,8 +62,22 @@ export const albumSchema = defineType({
       ],
     }),
     defineField({
+      name: "visibility",
+      title: "Estado de Visibilidad",
+      type: "string",
+      options: {
+        list: [
+          { title: "Público (Home & Link)", value: "public" },
+          { title: "No listado (Solo con link directo)", value: "unlisted" },
+          { title: "Privado (Borrador oculto)", value: "private" },
+        ],
+        layout: "radio",
+      },
+      initialValue: "public",
+    }),
+    defineField({
       name: "isVisible",
-      title: "Visible en el Portfolio Público",
+      title: "Visible en el Portfolio Público (Legacy)",
       type: "boolean",
       initialValue: true,
     }),
@@ -81,6 +86,13 @@ export const albumSchema = defineType({
       title: "Orden de Aparición",
       type: "number",
       initialValue: 1,
+    }),
+    defineField({
+      name: "views",
+      title: "Vistas (métrica automática)",
+      type: "number",
+      initialValue: 0,
+      readOnly: true,
     }),
     defineField({
       name: "coverImage",
@@ -128,6 +140,18 @@ export const albumSchema = defineType({
               title: "Es Portada",
               type: "boolean",
               initialValue: false,
+            }),
+            defineField({
+              name: "focalX",
+              title: "Punto Focal X (0 a 100)",
+              type: "number",
+              initialValue: 50,
+            }),
+            defineField({
+              name: "focalY",
+              title: "Punto Focal Y (0 a 100)",
+              type: "number",
+              initialValue: 50,
             }),
           ],
         }),

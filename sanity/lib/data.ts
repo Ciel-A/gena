@@ -1,4 +1,9 @@
-import type { AlbumData, AlbumPhoto, ProfileData } from "@/lib/types";
+import type {
+  AlbumData,
+  AlbumPhoto,
+  AlbumVisibility,
+  ProfileData,
+} from "@/lib/types";
 import { getSanityReadClient } from "./client";
 import { urlForImage } from "./image";
 import {
@@ -18,7 +23,11 @@ export const EMPTY_PROFILE: ProfileData = {
   bookingStatusText: "",
   bookingLocation: "",
   heroImageUrl: "",
+  heroFocalX: 50,
+  heroFocalY: 50,
   polaroidImageUrl: "",
+  polaroidFocalX: 50,
+  polaroidFocalY: 30,
   measurements: {
     height: "",
     bust: "",
@@ -38,7 +47,22 @@ export const EMPTY_PROFILE: ProfileData = {
     whatsapp: "",
     instagram: "",
   },
+  compCardPhotos: [],
 };
+
+function resolveVisibility(
+  rawVisibility?: AlbumVisibility | string | null,
+  rawIsVisible?: boolean | null
+): AlbumVisibility {
+  if (
+    rawVisibility === "public" ||
+    rawVisibility === "unlisted" ||
+    rawVisibility === "private"
+  ) {
+    return rawVisibility;
+  }
+  return rawIsVisible === false ? "private" : "public";
+}
 
 function inferAspectRatioFromDimensions(
   width?: number,
@@ -57,13 +81,27 @@ function inferAspectRatioFromDimensions(
 function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
   const photos: AlbumPhoto[] = (raw.photos || []).map((p, pIdx) => {
     const dims = p.image?.asset?.metadata?.dimensions;
+    const hotspotX =
+      typeof p.focalX === "number"
+        ? p.focalX
+        : typeof p.image?.hotspot?.x === "number"
+          ? Math.round(p.image.hotspot.x * 100)
+          : 50;
+    const hotspotY =
+      typeof p.focalY === "number"
+        ? p.focalY
+        : typeof p.image?.hotspot?.y === "number"
+          ? Math.round(p.image.hotspot.y * 100)
+          : 50;
     return {
       _key: p._key || `photo-${pIdx}`,
       imageUrl: p.imageUrl || urlForImage(p.image) || "",
       image: p.image,
-      caption: p.caption || `Toma ${String(pIdx + 1).padStart(2, "0")}`,
+      caption: typeof p.caption === "string" ? p.caption : "",
       tag: p.tag || "Editorial · Hi-Res",
       isCover: Boolean(p.isCover),
+      focalX: hotspotX,
+      focalY: hotspotY,
       aspectRatio:
         p.aspectRatio || inferAspectRatioFromDimensions(dims?.width, dims?.height),
     };
@@ -71,6 +109,7 @@ function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
 
   const coverFromPhotos =
     photos.find((p) => p.isCover)?.imageUrl || photos[0]?.imageUrl || "";
+  const visibility = resolveVisibility(raw.visibility, raw.isVisible);
 
   return {
     _id: raw._id || `album-${idx}`,
@@ -89,8 +128,10 @@ function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
       makeup: raw.credits?.makeup || "",
       artDirection: raw.credits?.artDirection || "",
     },
-    isVisible: raw.isVisible ?? true,
+    visibility,
+    isVisible: visibility === "public",
     order: raw.order ?? idx + 1,
+    views: typeof raw.views === "number" ? raw.views : 0,
     coverImageUrl:
       raw.coverImageUrl || urlForImage(raw.coverImage) || coverFromPhotos || "",
     coverImage: raw.coverImage,
@@ -114,9 +155,33 @@ function normalizeProfile(raw?: Partial<ProfileData> | null): ProfileData {
     bookingLocation: raw.bookingLocation || "",
     heroImageUrl: raw.heroImageUrl || urlForImage(raw.heroImage) || "",
     heroImage: raw.heroImage,
+    heroFocalX:
+      typeof raw.heroFocalX === "number"
+        ? raw.heroFocalX
+        : typeof raw.heroImage?.hotspot?.x === "number"
+          ? Math.round(raw.heroImage.hotspot.x * 100)
+          : 50,
+    heroFocalY:
+      typeof raw.heroFocalY === "number"
+        ? raw.heroFocalY
+        : typeof raw.heroImage?.hotspot?.y === "number"
+          ? Math.round(raw.heroImage.hotspot.y * 100)
+          : 50,
     polaroidImageUrl:
       raw.polaroidImageUrl || urlForImage(raw.polaroidImage) || "",
     polaroidImage: raw.polaroidImage,
+    polaroidFocalX:
+      typeof raw.polaroidFocalX === "number"
+        ? raw.polaroidFocalX
+        : typeof raw.polaroidImage?.hotspot?.x === "number"
+          ? Math.round(raw.polaroidImage.hotspot.x * 100)
+          : 50,
+    polaroidFocalY:
+      typeof raw.polaroidFocalY === "number"
+        ? raw.polaroidFocalY
+        : typeof raw.polaroidImage?.hotspot?.y === "number"
+          ? Math.round(raw.polaroidImage.hotspot.y * 100)
+          : 30,
     measurements: {
       height: raw.measurements?.height || "",
       bust: raw.measurements?.bust || "",
@@ -136,6 +201,9 @@ function normalizeProfile(raw?: Partial<ProfileData> | null): ProfileData {
       whatsapp: raw.contact?.whatsapp || "",
       instagram: raw.contact?.instagram || "",
     },
+    compCardPhotos: Array.isArray(raw.compCardPhotos)
+      ? raw.compCardPhotos.filter((u): u is string => typeof u === "string" && Boolean(u.trim())).slice(0, 4)
+      : [],
   };
 }
 
@@ -246,14 +314,18 @@ export async function getAlbumBySlug(slug: string): Promise<{
         { slug },
         { next: { revalidate: 30 } }
       );
-      if (single && single.isVisible !== false) {
-        return {
-          album: normalizeAlbum(single),
-          prevAlbum: albums[0] || null,
-          nextAlbum: albums[1] || albums[0] || null,
-          index: 1,
-          total: Math.max(1, albums.length),
-        };
+      if (single) {
+        const normalized = normalizeAlbum(single);
+        // Only "public" and "unlisted" are accessible via direct link; "private" returns null (notFound)
+        if (normalized.visibility !== "private") {
+          return {
+            album: normalized,
+            prevAlbum: albums[0] || null,
+            nextAlbum: albums[1] || albums[0] || null,
+            index: 1,
+            total: Math.max(1, albums.length),
+          };
+        }
       }
     } catch {
       // Return null cleanly so /album/[slug] triggers notFound()

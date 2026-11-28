@@ -5,6 +5,7 @@ import { siteConfig } from "@/lib/siteConfig";
 import { getProfileData } from "@/sanity/lib/data";
 import { SessionProviderWrapper } from "@/components/SessionProviderWrapper";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import { SiteChrome } from "@/components/SiteChrome";
 
 const syne = Syne({
@@ -28,6 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
     ? `${profile.name.trim()} — ${siteConfig.siteSubtitle}`
     : siteConfig.siteTitle;
   const description = profile.bio.trim() || siteConfig.siteDescription;
+  const ogImageUrl =
+    profile.heroImageUrl.trim() || profile.polaroidImageUrl.trim() || "";
 
   return {
     title: {
@@ -40,6 +43,25 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       locale: siteConfig.locale,
       type: "website",
+      siteName: brand,
+      ...(ogImageUrl
+        ? {
+            images: [
+              {
+                url: ogImageUrl,
+                width: 1200,
+                height: 630,
+                alt: defaultTitle,
+              },
+            ],
+          }
+        : {}),
+    },
+    twitter: {
+      card: ogImageUrl ? "summary_large_image" : "summary",
+      title: defaultTitle,
+      description,
+      ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
   };
 }
@@ -77,7 +99,9 @@ export default async function RootLayout({
       <body className="bg-surface text-on-surface antialiased min-h-screen flex flex-col">
         <SessionProviderWrapper>
           <ThemeProvider>
-            <SiteChrome profile={profile}>{children}</SiteChrome>
+            <LanguageProvider>
+              <SiteChrome profile={profile}>{children}</SiteChrome>
+            </LanguageProvider>
           </ThemeProvider>
         </SessionProviderWrapper>
       </body>

@@ -1,4 +1,6 @@
-export type AlbumCategory = "editorial" | "campanas" | "pasarela" | "digitals";
+export type AlbumCategory = string;
+
+export type AlbumVisibility = "public" | "unlisted" | "private";
 
 export interface SanityImageAssetRef {
   _type?: "image";
@@ -14,6 +16,12 @@ export interface SanityImageAssetRef {
         aspectRatio: number;
       };
     };
+  };
+  hotspot?: {
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
   };
   alt?: string;
   url?: string;
@@ -52,8 +60,12 @@ export interface ProfileData {
   bookingLocation: string;
   heroImageUrl: string;
   heroImage?: SanityImageAssetRef;
+  heroFocalX?: number;
+  heroFocalY?: number;
   polaroidImageUrl: string;
   polaroidImage?: SanityImageAssetRef;
+  polaroidFocalX?: number;
+  polaroidFocalY?: number;
   measurements: ModelMeasurements;
   agencies: AgencyItem[];
   quote: {
@@ -61,15 +73,18 @@ export interface ProfileData {
     source: string;
   };
   contact: ContactInfo;
+  compCardPhotos: string[];
 }
 
 export interface AlbumPhoto {
   _key: string;
   imageUrl: string;
   image?: SanityImageAssetRef;
-  caption: string;
+  caption?: string;
   tag: string;
   isCover?: boolean;
+  focalX?: number;
+  focalY?: number;
   aspectRatio?: "3/4" | "4/5" | "4/3" | "16/10" | "9/16" | "1/1";
 }
 
@@ -92,8 +107,10 @@ export interface AlbumData {
   usage: string;
   description: string;
   credits: AlbumCredits;
+  visibility: AlbumVisibility;
   isVisible: boolean;
   order: number;
+  views?: number;
   coverImageUrl: string;
   coverImage?: SanityImageAssetRef;
   photos: AlbumPhoto[];

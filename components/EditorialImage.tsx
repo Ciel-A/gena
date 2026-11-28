@@ -12,6 +12,7 @@ interface EditorialImageProps {
   sizes?: string;
   className?: string;
   emptyLabel?: string;
+  style?: React.CSSProperties;
 }
 
 export function EditorialImage({
@@ -24,6 +25,7 @@ export function EditorialImage({
   sizes = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw",
   className = "",
   emptyLabel = "Archivo sin fotografía",
+  style,
 }: EditorialImageProps) {
   const trimmedSrc = src?.trim() || "";
 
@@ -56,6 +58,7 @@ export function EditorialImage({
         sizes={sizes}
         unoptimized={!isSanityCdn}
         className={className}
+        style={style}
       />
     );
   }
@@ -70,6 +73,7 @@ export function EditorialImage({
       sizes={sizes}
       unoptimized={!isSanityCdn}
       className={className}
+      style={style}
     />
   );
 }
