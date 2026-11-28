@@ -1,0 +1,320 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   ATELIER EDITORIAL (LIGHT) & HAUTE NOIR EDITORIAL (DARK) DESIGN TOKENS
+   Extracted directly from Google Stitch Project: Luxury Fashion Model Portfolio
+   ========================================================================== */
+
+:root {
+  --background: #f9f9f9;
+  --on-background: #1a1c1c;
+  --surface: #f9f9f9;
+  --surface-dim: #dadada;
+  --surface-bright: #f9f9f9;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f3f3f3;
+  --surface-container: #eeeeee;
+  --surface-container-high: #e8e8e8;
+  --surface-container-highest: #e2e2e2;
+  --surface-variant: #e2e2e2;
+  --on-surface: #1a1c1c;
+  --on-surface-variant: #444748;
+  --inverse-surface: #2f3131;
+  --inverse-on-surface: #f0f1f1;
+  --outline: #747878;
+  --outline-variant: #c4c7c7;
+  --surface-tint: #5f5e5e;
+
+  --primary: #0a0a0a;
+  --on-primary: #ffffff;
+  --primary-container: #1c1b1b;
+  --on-primary-container: #858383;
+  --primary-fixed: #e5e2e1;
+  --primary-fixed-dim: #c9c6c5;
+  --on-primary-fixed: #1c1b1b;
+  --on-primary-fixed-variant: #474646;
+  --inverse-primary: #c9c6c5;
+
+  --secondary: #5e5e5e;
+  --on-secondary: #ffffff;
+  --secondary-container: #e3e2e2;
+  --on-secondary-container: #646464;
+  --secondary-fixed: #e3e2e2;
+  --secondary-fixed-dim: #c7c6c6;
+  --on-secondary-fixed: #1b1c1c;
+  --on-secondary-fixed-variant: #464747;
+
+  --tertiary: #0a0a0a;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #1d1b1a;
+  --on-tertiary-container: #868381;
+  --tertiary-fixed: #e6e1df;
+  --tertiary-fixed-dim: #cac6c3;
+  --on-tertiary-fixed: #1d1b1a;
+  --on-tertiary-fixed-variant: #484645;
+
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --on-background: #f5f5f5;
+  --surface: #0a0a0a;
+  --surface-dim: #0a0a0a;
+  --surface-bright: #262626;
+  --surface-container-lowest: #121212;
+  --surface-container-low: #161616;
+  --surface-container: #1c1c1c;
+  --surface-container-high: #242424;
+  --surface-container-highest: #2e2e2e;
+  --surface-variant: #262626;
+  --on-surface: #f5f5f5;
+  --on-surface-variant: #a1a1aa;
+  --inverse-surface: #e5e2e1;
+  --inverse-on-surface: #1a1c1c;
+  --outline: #8e8e8e;
+  --outline-variant: #262626;
+  --surface-tint: #c6c6c7;
+
+  --primary: #f5f5f5;
+  --on-primary: #0a0a0a;
+  --primary-container: #1c1c1c;
+  --on-primary-container: #a1a1aa;
+  --primary-fixed: #e2e2e2;
+  --primary-fixed-dim: #a1a1aa;
+  --on-primary-fixed: #1a1c1c;
+  --on-primary-fixed-variant: #454747;
+  --inverse-primary: #5d5f5f;
+
+  --secondary: #8e8e8e;
+  --on-secondary: #0a0a0a;
+  --secondary-container: #262626;
+  --on-secondary-container: #d4d4d4;
+  --secondary-fixed: #262626;
+  --secondary-fixed-dim: #8e8e8e;
+  --on-secondary-fixed: #f5f5f5;
+  --on-secondary-fixed-variant: #a1a1aa;
+
+  --tertiary: #f5f5f5;
+  --on-tertiary: #0a0a0a;
+  --tertiary-container: #1c1c1c;
+  --on-tertiary-container: #a1a1aa;
+  --tertiary-fixed: #262626;
+  --tertiary-fixed-dim: #8e8e8e;
+  --on-tertiary-fixed: #f5f5f5;
+  --on-tertiary-fixed-variant: #a1a1aa;
+
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-on-background: var(--on-background);
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-bright: var(--surface-bright);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-surface-variant: var(--surface-variant);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-surface-tint: var(--surface-tint);
+
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-primary-fixed: var(--primary-fixed);
+  --color-primary-fixed-dim: var(--primary-fixed-dim);
+  --color-on-primary-fixed: var(--on-primary-fixed);
+  --color-on-primary-fixed-variant: var(--on-primary-fixed-variant);
+  --color-inverse-primary: var(--inverse-primary);
+
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-secondary-fixed: var(--secondary-fixed);
+  --color-secondary-fixed-dim: var(--secondary-fixed-dim);
+  --color-on-secondary-fixed: var(--on-secondary-fixed);
+  --color-on-secondary-fixed-variant: var(--on-secondary-fixed-variant);
+
+  --color-tertiary: var(--tertiary);
+  --color-on-tertiary: var(--on-tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-tertiary-fixed: var(--tertiary-fixed);
+  --color-tertiary-fixed-dim: var(--tertiary-fixed-dim);
+  --color-on-tertiary-fixed: var(--on-tertiary-fixed);
+  --color-on-tertiary-fixed-variant: var(--on-tertiary-fixed-variant);
+
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+
+  /* Stitch Spacing Scale */
+  --spacing-gutter: 1.5rem;
+  --spacing-gutter-mobile: 0.75rem;
+  --spacing-margin: 4rem;
+  --spacing-margin-mobile: 1.25rem;
+  --spacing-space-xs: 0.375rem;
+  --spacing-space-sm: 0.75rem;
+  --spacing-space-md: 1.5rem;
+  --spacing-space-lg: 3rem;
+  --spacing-space-xl: 6rem;
+
+  /* Stitch Typography Families */
+  --font-display: var(--font-syne), sans-serif;
+  --font-headline: var(--font-syne), sans-serif;
+  --font-sans: var(--font-work-sans), sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-work-sans), sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.4rem;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+}
+
+/* Stitch Typography Utilities */
+.font-display-editorial {
+  font-family: var(--font-syne), sans-serif;
+  font-size: 2.75rem;
+  line-height: 3rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+@media (min-width: 768px) {
+  .font-display-editorial {
+    font-size: 4.5rem;
+    line-height: 4.75rem;
+    letter-spacing: -0.04em;
+  }
+}
+
+.font-headline-lg {
+  font-family: var(--font-syne), sans-serif;
+  font-size: 1.75rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 768px) {
+  .font-headline-lg {
+    font-size: 2.5rem;
+    line-height: 2.75rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+.font-headline-md {
+  font-family: var(--font-syne), sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.font-title-md {
+  font-family: var(--font-work-sans), sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  letter-spacing: 0em;
+}
+
+.font-body-lg {
+  font-family: var(--font-work-sans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.6rem;
+  font-weight: 400;
+}
+
+.font-body-md {
+  font-family: var(--font-work-sans), sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.4rem;
+  font-weight: 400;
+}
+
+.font-label-caps {
+  font-family: var(--font-work-sans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.font-label-sm {
+  font-family: var(--font-work-sans), sans-serif;
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+/* ==========================================================================
+   EDITORIAL 1-PAGE COMP CARD PDF PRINT STYLES (@media print)
+   ========================================================================== */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0a0a0a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: flex !important;
+  }
+}
