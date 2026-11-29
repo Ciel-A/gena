@@ -78,6 +78,14 @@ const es = {
   linkCopied: "Enlace Copiado",
   openGallery: "Abrir Modo Galería",
   downloadSet: "Descargar serie",
+  downloadSetZip: "Descargar serie (.ZIP)",
+  downloadingSet: "Descargando ({done}/{total})...",
+  downloadingSetPct: "Descargando {pct}%",
+  videoBadge: "Video",
+  motionCoverBadge: "Motion",
+  playWithSound: "Reproducir con audio",
+  walkVideoKicker: "Presentación & Pasarela",
+  walkVideoDefaultTitle: "Walk Video",
   productionSheet: "Ficha de Producción",
   defaultAlbumDescription:
     "Serie fotográfica parte del archivo editorial oficial.",
@@ -130,6 +138,84 @@ const es = {
   archive: "Archivo",
   designedBy: "Diseñado y desarrollado por",
   rightsReserved: siteConfig.footerCopyrightSuffix,
+
+  // Empty / 404 & Placeholders
+  emptyImageDefault: "Archivo sin fotografía",
+  compCardMainPhoto: "Fotografía Principal 01",
+  compCardShot: "Toma Editorial {n}",
+  notFoundKicker: "ERROR 404 · ARCHIVO NO ENCONTRADO",
+  notFoundTitle: "SERIE NO DISPONIBLE",
+  notFoundBody:
+    "El álbum o recurso solicitado no existe o se encuentra archivado fuera de circulación pública.",
+  backToPortfolio: "Volver al Portfolio Oficial",
+
+  // Dual Mode (Home Grid vs Index vs Light Table)
+  viewGrid: "Grilla",
+  viewIndex: "Índice",
+  viewLightTable: "Mesa de Luz",
+  indexColNum: "N.º",
+  indexColTitle: "Título",
+  indexColCategory: "Categoría",
+  indexColClientLoc: "Cliente / Locación",
+  indexColYear: "Año",
+
+  // Casting Shortlist
+  selectLook: "+ Seleccionar",
+  selectedLook: "✓ Seleccionado",
+  shortlistCountSingle: "1 look seleccionado",
+  shortlistCountPlural: "{count} looks seleccionados",
+  shortlistReview: "Revisar",
+  shortlistHide: "Ocultar",
+  shortlistTitle: "Preselección de Casting",
+  shortlistClear: "Vaciar lista",
+  shortlistRemove: "Quitar look",
+  shortlistWhatsapp: "Enviar por WhatsApp",
+  shortlistEmail: "Enviar por Email",
+  shortlistCopy: "Copiar selección",
+  shortlistMessageIntro:
+    "Hola, te comparto nuestra preselección de casting desde el portfolio oficial de {name}:",
+  shortlistEmailSubject: "Preselección de Casting ({count} looks) — {name}",
+  shortlistPhotoLabel: "Look #{num}",
+
+  // Availability & Travel Radar
+  radarAvailable: "Disponible",
+  radarOnSet: "En producción",
+  radarClosed: "Agenda cerrada",
+  radarIn: "en",
+  radarNext: "Próximo",
+
+  // Fresh Unconfigured Portfolio Welcome State
+  readyToConfigureKicker: "PLANTILLA EDITORIAL OFICIAL",
+  readyToConfigureTitle: "Portfolio listo para configurar",
+  readyToConfigureBody:
+    "Cargá tu perfil, fotografías principales, medidas y primeros álbumes desde el panel de administración para publicar el book oficial.",
+  readyToConfigureCta: "Acceder al Panel (/admin)",
+
+  // Password Gate (/album/[slug])
+  privateAccessKicker: "EMBARGO · SERIE PROTEGIDA",
+  privateAccessTitle: "Acceso Privado",
+  privateAccessBody:
+    "Esta producción se encuentra protegida con clave para agencias y clientes autorizados.",
+  privateAccessPlaceholder: "Ingresá la contraseña de acceso",
+  privateAccessUnlock: "Desbloquear",
+  privateAccessUnlocking: "Verificando...",
+  privateAccessError: "Contraseña incorrecta. Verificá e intentá nuevamente.",
+
+  // Link-in-Bio (/links)
+  bioViewPortfolio: "Ver Portfolio Oficial",
+  bioMeasurementsCompCard: "Medidas & Comp Card",
+  bioLatestAlbum: "Último Álbum",
+  bioWhatsappBooking: "WhatsApp Directo",
+  bioEmailBooking: "Email de Booking",
+
+  // Availability Calendar (/medidas)
+  calendarKicker: "AGENDA DE BOOKING",
+  calendarTitle: "Calendario de Disponibilidad",
+  calendarAvailable: "Disponible",
+  calendarBusy: "Ocupado",
+  calendarClickHint: "Tocá un día disponible para proponer fecha de booking.",
+  calendarDateInquiry:
+    "Hola, te escribo desde tu portfolio oficial para consultar disponibilidad el día {date}",
 };
 
 export type TranslationKey = keyof typeof es;
@@ -207,6 +293,14 @@ const en: Record<TranslationKey, string> = {
   linkCopied: "Link Copied",
   openGallery: "Open Gallery Mode",
   downloadSet: "Download Set",
+  downloadSetZip: "Download Set (.ZIP)",
+  downloadingSet: "Downloading ({done}/{total})...",
+  downloadingSetPct: "Downloading {pct}%",
+  videoBadge: "Video",
+  motionCoverBadge: "Motion",
+  playWithSound: "Play with audio",
+  walkVideoKicker: "Presentation & Runway",
+  walkVideoDefaultTitle: "Walk Video",
   productionSheet: "Production Sheet",
   defaultAlbumDescription:
     "Photo series from the official editorial archive.",
@@ -256,6 +350,76 @@ const en: Record<TranslationKey, string> = {
   archive: "Archive",
   designedBy: "Designed and developed by",
   rightsReserved: siteConfig.footerCopyrightSuffix,
+
+  emptyImageDefault: "No photograph uploaded",
+  compCardMainPhoto: "Main Photograph 01",
+  compCardShot: "Editorial Shot {n}",
+  notFoundKicker: "ERROR 404 · ARCHIVE NOT FOUND",
+  notFoundTitle: "SERIES UNAVAILABLE",
+  notFoundBody:
+    "The requested album or resource does not exist or is archived out of public circulation.",
+  backToPortfolio: "Back to Official Portfolio",
+
+  viewGrid: "Grid",
+  viewIndex: "Index",
+  viewLightTable: "Light Table",
+  indexColNum: "No.",
+  indexColTitle: "Title",
+  indexColCategory: "Category",
+  indexColClientLoc: "Client / Location",
+  indexColYear: "Year",
+
+  selectLook: "+ Select",
+  selectedLook: "✓ Selected",
+  shortlistCountSingle: "1 look selected",
+  shortlistCountPlural: "{count} looks selected",
+  shortlistReview: "Review",
+  shortlistHide: "Hide",
+  shortlistTitle: "Casting Shortlist",
+  shortlistClear: "Clear list",
+  shortlistRemove: "Remove look",
+  shortlistWhatsapp: "Send via WhatsApp",
+  shortlistEmail: "Send via Email",
+  shortlistCopy: "Copy selection",
+  shortlistMessageIntro:
+    "Hi, sharing our casting shortlist from {name}'s official portfolio:",
+  shortlistEmailSubject: "Casting Shortlist ({count} looks) — {name}",
+  shortlistPhotoLabel: "Look #{num}",
+
+  radarAvailable: "Available",
+  radarOnSet: "On Set",
+  radarClosed: "Booked",
+  radarIn: "in",
+  radarNext: "Next",
+
+  readyToConfigureKicker: "OFFICIAL EDITORIAL TEMPLATE",
+  readyToConfigureTitle: "Portfolio ready to configure",
+  readyToConfigureBody:
+    "Upload your profile, main photographs, measurements and first albums from the admin panel to publish your official book.",
+  readyToConfigureCta: "Open Admin Panel (/admin)",
+
+  privateAccessKicker: "EMBARGO · PROTECTED SERIES",
+  privateAccessTitle: "Private Access",
+  privateAccessBody:
+    "This production is password-protected for authorized agencies and clients.",
+  privateAccessPlaceholder: "Enter access password",
+  privateAccessUnlock: "Unlock",
+  privateAccessUnlocking: "Verifying...",
+  privateAccessError: "Incorrect password. Please check and try again.",
+
+  bioViewPortfolio: "View Official Portfolio",
+  bioMeasurementsCompCard: "Measurements & Comp Card",
+  bioLatestAlbum: "Latest Album",
+  bioWhatsappBooking: "Direct WhatsApp",
+  bioEmailBooking: "Booking Email",
+
+  calendarKicker: "BOOKING SCHEDULE",
+  calendarTitle: "Availability Calendar",
+  calendarAvailable: "Available",
+  calendarBusy: "Booked",
+  calendarClickHint: "Tap an available date to propose a booking.",
+  calendarDateInquiry:
+    "Hi, reaching out from your official portfolio to check availability on {date}",
 };
 
 export const dictionaries: Record<Lang, Record<TranslationKey, string>> = {
@@ -295,4 +459,24 @@ export function translateCategory(
     if (categoryLabelsEn[key]) return categoryLabelsEn[key];
   }
   return fallback(category);
+}
+
+const specialtyLabelsEn: Record<string, string> = {
+  pasarela: "RUNWAY",
+  campanas: "CAMPAIGNS",
+  "campañas": "CAMPAIGNS",
+  campana: "CAMPAIGN",
+  "campaña": "CAMPAIGN",
+  comercial: "COMMERCIAL",
+  "alta costura": "HAUTE COUTURE",
+  fotografia: "PHOTOGRAPHY",
+  "fotografía": "PHOTOGRAPHY",
+};
+
+export function translateSpecialties(items: readonly string[], lang: Lang): string[] {
+  if (lang !== "en") return [...items];
+  return items.map((item) => {
+    const mapped = specialtyLabelsEn[item.trim().toLowerCase()];
+    return mapped ?? item;
+  });
 }

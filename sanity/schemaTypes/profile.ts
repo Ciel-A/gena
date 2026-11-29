@@ -148,5 +148,77 @@ export const profileSchema = defineType({
       of: [defineArrayMember({ type: "string" })],
       validation: (rule) => rule.max(4),
     }),
+    defineField({
+      name: "walkVideoFile",
+      title: "Walk Video / Presentación (Clip corto MP4/WebM)",
+      type: "file",
+      options: { accept: "video/mp4,video/webm" },
+    }),
+    defineField({
+      name: "walkVideoUrl",
+      title: "Walk Video — Link Externo (Vimeo, YouTube o MP4)",
+      type: "url",
+    }),
+    defineField({
+      name: "walkVideoLabel",
+      title: "Título / Etiqueta del Walk Video (Ej: Walk Video 2026)",
+      type: "string",
+    }),
+    defineField({
+      name: "currentCity",
+      title: "Ciudad Actual (Radar de Disponibilidad)",
+      type: "string",
+    }),
+    defineField({
+      name: "availabilityStatus",
+      title: "Estado del Radar",
+      type: "string",
+      options: {
+        list: [
+          { title: "Disponible", value: "available" },
+          { title: "En producción", value: "on_set" },
+          { title: "Agenda cerrada", value: "closed" },
+        ],
+        layout: "radio",
+      },
+      initialValue: "available",
+    }),
+    defineField({
+      name: "upcomingLocation",
+      title: "Próximo Destino / Viaje (Opcional)",
+      type: "string",
+    }),
+    defineField({
+      name: "upcomingDates",
+      title: "Fechas de Próximo Viaje (Opcional)",
+      type: "string",
+    }),
+    defineField({
+      name: "customLinks",
+      title: "Links Extra para /links (Máx. 3)",
+      type: "array",
+      of: [
+        defineArrayMember({
+          type: "object",
+          fields: [
+            defineField({ name: "label", title: "Etiqueta", type: "string" }),
+            defineField({ name: "url", title: "URL", type: "url" }),
+          ],
+        }),
+      ],
+      validation: (rule) => rule.max(3),
+    }),
+    defineField({
+      name: "showAvailabilityCalendar",
+      title: "Mostrar Calendario de Disponibilidad en /medidas",
+      type: "boolean",
+      initialValue: false,
+    }),
+    defineField({
+      name: "busyDates",
+      title: "Fechas Ocupadas (YYYY-MM-DD)",
+      type: "array",
+      of: [defineArrayMember({ type: "string" })],
+    }),
   ],
 });

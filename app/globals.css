@@ -3,32 +3,49 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   ATELIER EDITORIAL (LIGHT) & HAUTE NOIR EDITORIAL (DARK) DESIGN TOKENS
-   Extracted directly from Google Stitch Project: Luxury Fashion Model Portfolio
+   VISUAL IDENTITY ENGINE — PRESET BASE + FINE TUNING TOKENS (NO-FOUC SSR)
+   Supports Light & Dark Modes across 4 Font Pairs, 3 Palettes, 5 Accents, 3 Radii
    ========================================================================== */
 
 :root {
-  --background: #f9f9f9;
-  --on-background: #1a1c1c;
-  --surface: #f9f9f9;
-  --surface-dim: #dadada;
-  --surface-bright: #f9f9f9;
-  --surface-container-lowest: #ffffff;
-  --surface-container-low: #f3f3f3;
-  --surface-container: #eeeeee;
-  --surface-container-high: #e8e8e8;
-  --surface-container-highest: #e2e2e2;
-  --surface-variant: #e2e2e2;
-  --on-surface: #1a1c1c;
-  --on-surface-variant: #444748;
+  /* Core Appearance Variables (Default: Editorial París / Pure Monochrome Light) */
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-inter), sans-serif;
+
+  --surface-bg: #FFFFFF;
+  --surface-card: #FAFAFA;
+  --surface-low: #F3F3F3;
+  --surface-mid: #ECECEC;
+  --surface-high: #E2E2E2;
+  --ink-primary: #0A0A0A;
+  --ink-muted: #525252;
+  --border-subtle: #D4D4D4;
+  --accent: #0A0A0A;
+  --on-accent: #FFFFFF;
+  --radius-card: 0px;
+
+  /* Mapped Design System Tokens */
+  --background: var(--surface-bg);
+  --on-background: var(--ink-primary);
+  --surface: var(--surface-bg);
+  --surface-dim: var(--surface-high);
+  --surface-bright: var(--surface-bg);
+  --surface-container-lowest: var(--surface-card);
+  --surface-container-low: var(--surface-low);
+  --surface-container: var(--surface-mid);
+  --surface-container-high: var(--surface-high);
+  --surface-container-highest: var(--border-subtle);
+  --surface-variant: var(--surface-high);
+  --on-surface: var(--ink-primary);
+  --on-surface-variant: var(--ink-muted);
   --inverse-surface: #2f3131;
   --inverse-on-surface: #f0f1f1;
   --outline: #747878;
-  --outline-variant: #c4c7c7;
-  --surface-tint: #5f5e5e;
+  --outline-variant: var(--border-subtle);
+  --surface-tint: var(--ink-muted);
 
-  --primary: #0a0a0a;
-  --on-primary: #ffffff;
+  --primary: var(--accent);
+  --on-primary: var(--on-accent);
   --primary-container: #1c1b1b;
   --on-primary-container: #858383;
   --primary-fixed: #e5e2e1;
@@ -37,17 +54,17 @@
   --on-primary-fixed-variant: #474646;
   --inverse-primary: #c9c6c5;
 
-  --secondary: #5e5e5e;
+  --secondary: var(--ink-muted);
   --on-secondary: #ffffff;
-  --secondary-container: #e3e2e2;
-  --on-secondary-container: #646464;
+  --secondary-container: var(--surface-high);
+  --on-secondary-container: var(--ink-muted);
   --secondary-fixed: #e3e2e2;
   --secondary-fixed-dim: #c7c6c6;
   --on-secondary-fixed: #1b1c1c;
   --on-secondary-fixed-variant: #464747;
 
-  --tertiary: #0a0a0a;
-  --on-tertiary: #ffffff;
+  --tertiary: var(--ink-primary);
+  --on-tertiary: var(--surface-bg);
   --tertiary-container: #1d1b1a;
   --on-tertiary-container: #868381;
   --tertiary-fixed: #e6e1df;
@@ -64,52 +81,21 @@
 }
 
 .dark {
-  --background: #0a0a0a;
-  --on-background: #f5f5f5;
-  --surface: #0a0a0a;
-  --surface-dim: #0a0a0a;
-  --surface-bright: #262626;
-  --surface-container-lowest: #121212;
-  --surface-container-low: #161616;
-  --surface-container: #1c1c1c;
-  --surface-container-high: #242424;
-  --surface-container-highest: #2e2e2e;
-  --surface-variant: #262626;
-  --on-surface: #f5f5f5;
-  --on-surface-variant: #a1a1aa;
+  --surface-bg: #080808;
+  --surface-card: #111111;
+  --surface-low: #161616;
+  --surface-mid: #1C1C1C;
+  --surface-high: #242424;
+  --ink-primary: #F5F5F5;
+  --ink-muted: #A3A3A3;
+  --border-subtle: #262626;
+  --accent: #F5F5F5;
+  --on-accent: #0A0A0A;
+
   --inverse-surface: #e5e2e1;
   --inverse-on-surface: #1a1c1c;
   --outline: #8e8e8e;
-  --outline-variant: #262626;
-  --surface-tint: #c6c6c7;
-
-  --primary: #f5f5f5;
-  --on-primary: #0a0a0a;
-  --primary-container: #1c1c1c;
-  --on-primary-container: #a1a1aa;
-  --primary-fixed: #e2e2e2;
-  --primary-fixed-dim: #a1a1aa;
-  --on-primary-fixed: #1a1c1c;
-  --on-primary-fixed-variant: #454747;
-  --inverse-primary: #5d5f5f;
-
-  --secondary: #8e8e8e;
   --on-secondary: #0a0a0a;
-  --secondary-container: #262626;
-  --on-secondary-container: #d4d4d4;
-  --secondary-fixed: #262626;
-  --secondary-fixed-dim: #8e8e8e;
-  --on-secondary-fixed: #f5f5f5;
-  --on-secondary-fixed-variant: #a1a1aa;
-
-  --tertiary: #f5f5f5;
-  --on-tertiary: #0a0a0a;
-  --tertiary-container: #1c1c1c;
-  --on-tertiary-container: #a1a1aa;
-  --tertiary-fixed: #262626;
-  --tertiary-fixed-dim: #8e8e8e;
-  --on-tertiary-fixed: #f5f5f5;
-  --on-tertiary-fixed-variant: #a1a1aa;
 
   --error: #ffb4ab;
   --on-error: #690005;
@@ -117,6 +103,231 @@
   --on-error-container: #ffdad6;
 
   color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+   1. Font Pairs (data-font)
+   -------------------------------------------------------------------------- */
+html[data-font="editorial_serif"] {
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-inter), sans-serif;
+}
+
+html[data-font="modern_sans"] {
+  --font-display: var(--font-outfit), sans-serif;
+  --font-body: var(--font-jakarta), sans-serif;
+}
+
+html[data-font="tech_mono"] {
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-jetbrains-mono), monospace;
+}
+
+html[data-font="luxury_classic"] {
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-body: var(--font-dm-sans), sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   2. Atmosphere Palettes (data-palette) — Light & Dark Modes
+   -------------------------------------------------------------------------- */
+html[data-palette="pure_monochrome"] {
+  --surface-bg: #FFFFFF;
+  --surface-card: #FAFAFA;
+  --surface-low: #F3F3F3;
+  --surface-mid: #ECECEC;
+  --surface-high: #E2E2E2;
+  --ink-primary: #0A0A0A;
+  --ink-muted: #525252;
+  --border-subtle: #D4D4D4;
+}
+
+html[data-palette="pure_monochrome"].dark {
+  --surface-bg: #080808;
+  --surface-card: #111111;
+  --surface-low: #161616;
+  --surface-mid: #1C1C1C;
+  --surface-high: #242424;
+  --ink-primary: #F5F5F5;
+  --ink-muted: #A3A3A3;
+  --border-subtle: #262626;
+}
+
+html[data-palette="warm_paper"] {
+  --surface-bg: #F5F2EB;
+  --surface-card: #FCFBF7;
+  --surface-low: #ECE7DC;
+  --surface-mid: #E4DECFE6;
+  --surface-high: #DCD5C5;
+  --ink-primary: #181614;
+  --ink-muted: #5C574F;
+  --border-subtle: #D5CEC0;
+}
+
+html[data-palette="warm_paper"].dark {
+  --surface-bg: #121110;
+  --surface-card: #1A1816;
+  --surface-low: #211F1C;
+  --surface-mid: #282522;
+  --surface-high: #322E2A;
+  --ink-primary: #F3EFE6;
+  --ink-muted: #A8A095;
+  --border-subtle: #2E2B27;
+}
+
+html[data-palette="cool_gallery"] {
+  --surface-bg: #F4F4F5;
+  --surface-card: #FFFFFF;
+  --surface-low: #EAEAEE;
+  --surface-mid: #E2E2E7;
+  --surface-high: #D8D8DF;
+  --ink-primary: #09090B;
+  --ink-muted: #52525B;
+  --border-subtle: #D4D4D8;
+}
+
+html[data-palette="cool_gallery"].dark {
+  --surface-bg: #09090B;
+  --surface-card: #121216;
+  --surface-low: #18181D;
+  --surface-mid: #1F1F26;
+  --surface-high: #272730;
+  --ink-primary: #FAFAFA;
+  --ink-muted: #A1A1AA;
+  --border-subtle: #27272A;
+}
+
+/* Cristal Aero: pearl ice (light) / deep smoked glass (dark) + ambient gradient */
+html[data-palette="aero_crystal"] {
+  --surface-bg: #EEF4F9;
+  --surface-card: #F8FBFD;
+  --surface-low: #E3ECF4;
+  --surface-mid: #DAE5EF;
+  --surface-high: #CFDCE8;
+  --ink-primary: #0B1220;
+  --ink-muted: #475467;
+  --border-subtle: #C9D6E3;
+  --aero-ambient:
+    radial-gradient(60rem 40rem at 8% -10%, rgba(125, 175, 230, 0.28), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 10%, rgba(196, 222, 246, 0.55), transparent 60%),
+    radial-gradient(46rem 40rem at 50% 110%, rgba(170, 205, 240, 0.32), transparent 65%);
+}
+
+html[data-palette="aero_crystal"].dark {
+  --surface-bg: #060A10;
+  --surface-card: #0C121B;
+  --surface-low: #111A26;
+  --surface-mid: #16212F;
+  --surface-high: #1C2938;
+  --ink-primary: #EEF3F9;
+  --ink-muted: #9AA8BA;
+  --border-subtle: #1E2A3A;
+  --aero-ambient:
+    radial-gradient(60rem 40rem at 8% -10%, rgba(56, 102, 180, 0.22), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 10%, rgba(40, 80, 140, 0.18), transparent 60%),
+    radial-gradient(46rem 40rem at 50% 110%, rgba(30, 64, 120, 0.2), transparent 65%);
+}
+
+html[data-palette="aero_crystal"] body {
+  background-image: var(--aero-ambient);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* --------------------------------------------------------------------------
+   3. Accent Colors (data-accent) — Light & Dark Modes
+   -------------------------------------------------------------------------- */
+html[data-accent="monochrome"] {
+  --accent: var(--ink-primary);
+  --on-accent: var(--surface-bg);
+  --secondary: var(--ink-muted);
+  --on-secondary: var(--surface-bg);
+}
+
+html[data-accent="vermilion"] {
+  --accent: #B92B19;
+  --on-accent: #FFFFFF;
+  --secondary: #B92B19;
+  --on-secondary: #FFFFFF;
+}
+html[data-accent="vermilion"].dark {
+  --accent: #E04833;
+  --on-accent: #FFFFFF;
+  --secondary: #E04833;
+  --on-secondary: #FFFFFF;
+}
+
+html[data-accent="champagne"] {
+  --accent: #7A623B;
+  --on-accent: #FFFFFF;
+  --secondary: #7A623B;
+  --on-secondary: #FFFFFF;
+}
+html[data-accent="champagne"].dark {
+  --accent: #D4BC94;
+  --on-accent: #121110;
+  --secondary: #D4BC94;
+  --on-secondary: #121110;
+}
+
+html[data-accent="cobalt"] {
+  --accent: #1E40AF;
+  --on-accent: #FFFFFF;
+  --secondary: #1E40AF;
+  --on-secondary: #FFFFFF;
+}
+html[data-accent="cobalt"].dark {
+  --accent: #608AFD;
+  --on-accent: #09090B;
+  --secondary: #608AFD;
+  --on-secondary: #09090B;
+}
+
+html[data-accent="olive"] {
+  --accent: #465635;
+  --on-accent: #FFFFFF;
+  --secondary: #465635;
+  --on-secondary: #FFFFFF;
+}
+html[data-accent="olive"].dark {
+  --accent: #A3B58B;
+  --on-accent: #11130E;
+  --secondary: #A3B58B;
+  --on-secondary: #11130E;
+}
+
+/* --------------------------------------------------------------------------
+   4. Corner Radius (data-radius)
+   -------------------------------------------------------------------------- */
+html[data-radius="sharp"] {
+  --radius-card: 0px;
+}
+
+html[data-radius="subtle"] {
+  --radius-card: 6px;
+}
+
+html[data-radius="soft"] {
+  --radius-card: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   5. Subtle Analog Film Grain Overlay (data-grain="true")
+   -------------------------------------------------------------------------- */
+html[data-grain="true"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.042;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+html[data-grain="true"].dark body::after {
+  opacity: 0.055;
 }
 
 @theme inline {
@@ -172,7 +383,7 @@
   --color-error-container: var(--error-container);
   --color-on-error-container: var(--on-error-container);
 
-  /* Stitch Spacing Scale */
+  /* Spacing Scale */
   --spacing-gutter: 1.5rem;
   --spacing-gutter-mobile: 0.75rem;
   --spacing-margin: 4rem;
@@ -183,10 +394,9 @@
   --spacing-space-lg: 3rem;
   --spacing-space-xl: 6rem;
 
-  /* Stitch Typography Families */
-  --font-display: var(--font-syne), sans-serif;
-  --font-headline: var(--font-syne), sans-serif;
-  --font-sans: var(--font-work-sans), sans-serif;
+  /* Dynamic Typography Families */
+  --font-headline: var(--font-display);
+  --font-sans: var(--font-body);
 }
 
 @layer base {
@@ -195,9 +405,9 @@
   }
 
   body {
-    background-color: var(--surface);
-    color: var(--on-surface);
-    font-family: var(--font-work-sans), sans-serif;
+    background-color: var(--surface-bg);
+    color: var(--ink-primary);
+    font-family: var(--font-body);
     font-size: 0.875rem;
     line-height: 1.4rem;
     -webkit-font-smoothing: antialiased;
@@ -206,25 +416,25 @@
   }
 }
 
-/* Stitch Typography Utilities */
+/* Editorial Typography Utilities */
 .font-display-editorial {
-  font-family: var(--font-syne), sans-serif;
+  font-family: var(--font-display);
   font-size: 2.75rem;
   line-height: 3rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 @media (min-width: 768px) {
   .font-display-editorial {
     font-size: 4.5rem;
     line-height: 4.75rem;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.03em;
   }
 }
 
 .font-headline-lg {
-  font-family: var(--font-syne), sans-serif;
+  font-family: var(--font-display);
   font-size: 1.75rem;
   line-height: 2rem;
   font-weight: 600;
@@ -240,7 +450,7 @@
 }
 
 .font-headline-md {
-  font-family: var(--font-syne), sans-serif;
+  font-family: var(--font-display);
   font-size: 1.5rem;
   line-height: 1.75rem;
   font-weight: 600;
@@ -248,7 +458,7 @@
 }
 
 .font-title-md {
-  font-family: var(--font-work-sans), sans-serif;
+  font-family: var(--font-body);
   font-size: 1.125rem;
   line-height: 1.5rem;
   font-weight: 500;
@@ -256,21 +466,21 @@
 }
 
 .font-body-lg {
-  font-family: var(--font-work-sans), sans-serif;
+  font-family: var(--font-body);
   font-size: 1rem;
   line-height: 1.6rem;
   font-weight: 400;
 }
 
 .font-body-md {
-  font-family: var(--font-work-sans), sans-serif;
+  font-family: var(--font-body);
   font-size: 0.875rem;
   line-height: 1.4rem;
   font-weight: 400;
 }
 
 .font-label-caps {
-  font-family: var(--font-work-sans), sans-serif;
+  font-family: var(--font-body);
   font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 600;
@@ -278,11 +488,199 @@
 }
 
 .font-label-sm {
-  font-family: var(--font-work-sans), sans-serif;
+  font-family: var(--font-body);
   font-size: 0.6875rem;
   line-height: 0.875rem;
   font-weight: 500;
   letter-spacing: 0.08em;
+}
+
+.editorial-card-radius {
+  border-radius: var(--radius-card);
+}
+
+/* ==========================================================================
+   AERO GLASS — Liquid Glass / Frutiger Editorial surfaces (data-glass="true")
+   Unlayered rules intentionally override Tailwind utility backgrounds/borders.
+   Combinable with every preset & palette.
+   ========================================================================== */
+html[data-glass="true"] {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 12px 40px rgba(15, 23, 42, 0.08);
+  --glass-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 18px 50px rgba(15, 23, 42, 0.14);
+  --glass-sheen: rgba(255, 255, 255, 0.55);
+}
+
+html[data-glass="true"].dark {
+  --glass-bg: rgba(255, 255, 255, 0.06);
+  --glass-bg-strong: rgba(14, 20, 30, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 40px rgba(0, 0, 0, 0.45);
+  --glass-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 54px rgba(0, 0, 0, 0.6);
+  --glass-sheen: rgba(255, 255, 255, 0.16);
+}
+
+/* Large translucent surfaces: Navbar, filter bars, Shortlist, /links card */
+html[data-glass="true"] .glass-surface {
+  background-color: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+/* Modal panels: slightly denser glass for AA text contrast */
+html[data-glass="true"] .glass-panel {
+  background-color: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: max(var(--radius-card), 16px);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+}
+
+/* Capsule buttons (secondary): translucent background */
+html[data-glass="true"] .glass-pill {
+  background-color: var(--glass-bg);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+/* Capsule shape + specular + sheen (also for accent/primary buttons — keeps their color) */
+html[data-glass="true"] .glass-pill,
+html[data-glass="true"] .glass-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 9999px;
+  box-shadow: var(--glass-shadow);
+  transition:
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 500ms ease,
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+/* Album cards: specular rim + sheen + lift */
+html[data-glass="true"] .glass-card {
+  position: relative;
+  isolation: isolate;
+  box-shadow: var(--glass-shadow);
+  border-radius: max(var(--radius-card), 10px);
+  transition:
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 600ms ease;
+}
+
+html[data-glass="true"] .glass-pill::after,
+html[data-glass="true"] .glass-sheen::after,
+html[data-glass="true"] .glass-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    var(--glass-sheen) 48%,
+    transparent 66%
+  );
+  transform: translateX(-130%);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-glass="true"] .glass-card::after {
+  overflow: hidden;
+}
+
+html[data-glass="true"] .glass-pill:hover,
+html[data-glass="true"] .glass-sheen:hover,
+html[data-glass="true"] .glass-card:hover {
+  transform: translateY(-0.25rem);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+html[data-glass="true"] .glass-pill:hover::after,
+html[data-glass="true"] .glass-sheen:hover::after,
+html[data-glass="true"] .glass-card:hover::after {
+  transform: translateX(130%);
+}
+
+/* Transparent wrappers so the ambient gradient shows through glass */
+html[data-glass="true"] .glass-transparent-bg {
+  background-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-glass="true"] .glass-pill,
+  html[data-glass="true"] .glass-sheen,
+  html[data-glass="true"] .glass-card,
+  html[data-glass="true"] .glass-pill::after,
+  html[data-glass="true"] .glass-sheen::after,
+  html[data-glass="true"] .glass-card::after {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   AMBILIGHT HALO (data-ambilight="true") — blurred copy of the real photo
+   Hidden by default; `.ambilight-halo--forced` bypasses gating (admin preview)
+   ========================================================================== */
+.ambilight-halo {
+  display: none;
+}
+
+html[data-ambilight="true"] .ambilight-halo,
+.ambilight-halo.ambilight-halo--forced {
+  display: block;
+}
+
+.ambilight-halo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ambilight-halo[data-intensity="subtle"] {
+  opacity: 0.22;
+}
+.ambilight-halo[data-intensity="medium"] {
+  opacity: 0.35;
+}
+.ambilight-halo[data-intensity="strong"] {
+  opacity: 0.45;
+}
+html.dark .ambilight-halo[data-intensity="subtle"] {
+  opacity: 0.32;
+}
+html.dark .ambilight-halo[data-intensity="medium"] {
+  opacity: 0.5;
+}
+html.dark .ambilight-halo[data-intensity="strong"] {
+  opacity: 0.62;
+}
+
+/* Hover intensification inside a `.group` (album cards / light table) */
+.group:hover .ambilight-halo[data-hover-boost="true"] {
+  opacity: 0.55;
+  transform: scale(1.18);
+}
+html.dark .group:hover .ambilight-halo[data-hover-boost="true"] {
+  opacity: 0.72;
 }
 
 /* ==========================================================================
@@ -308,6 +706,14 @@
     height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  html[data-grain="true"] body::after {
+    display: none !important;
+  }
+
+  .ambilight-halo {
+    display: none !important;
   }
 
   .no-print {

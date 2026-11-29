@@ -79,7 +79,7 @@ export function AdminAnalyticsBar({
         ? `${numberFormatter.format(data.topAlbum.views)} vistas`
         : undefined,
     },
-    { label: "Descargas Comp Card", value: fmt(data?.compCardDownloads) },
+    { label: "Descargas de Comp Card", value: fmt(data?.compCardDownloads) },
     { label: "Clics a Booking / Contacto", value: fmt(data?.bookingClicks) },
   ];
 

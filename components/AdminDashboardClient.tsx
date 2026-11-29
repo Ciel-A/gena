@@ -5,38 +5,59 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
   CloudUpload,
   Crosshair,
   Database,
+  Download,
   Edit3,
   ExternalLink,
+  FileJson,
+  Film,
   GripVertical,
   Link2,
   Loader2,
+  Lock,
+  MapPin,
   Plus,
   Search,
+  Shield,
   Star,
   Trash2,
+  Upload,
   User,
   X,
 } from "lucide-react";
 import { EditorialImage } from "./EditorialImage";
 import { AdminAnalyticsBar } from "./AdminAnalyticsBar";
+import { AdminAppearanceTab } from "./AdminAppearanceTab";
+import { AdminGuideModal } from "./AdminGuideModal";
+import { AvailabilityCalendar } from "./AvailabilityCalendar";
+import { AvailabilityRadarPill } from "./AvailabilityRadarPill";
 import { ThemeToggle } from "./ThemeToggle";
 import { formatCategoryLabel, siteConfig } from "@/lib/siteConfig";
+import {
+  isVideoMediaItem,
+  MAX_SHORT_VIDEO_BYTES,
+  parseVideoSource,
+} from "@/lib/videoUtils";
+import { DEFAULT_APPEARANCE, type SiteAppearance } from "@/lib/themePresets";
 import type {
   AgencyItem,
   AlbumCategory,
   AlbumData,
   AlbumPhoto,
   AlbumVisibility,
+  AvailabilityStatus,
+  CustomBioLink,
   ProfileData,
 } from "@/lib/types";
 
@@ -57,6 +78,19 @@ const BASE_SUGGESTED_CATEGORIES: { value: string; label: string }[] = [
   { value: "pasarela", label: "Pasarela" },
   { value: "digitals", label: "Digitals / Polas" },
 ];
+
+const MAX_RAW_IMAGE_BYTES = 25 * 1024 * 1024; // Accept raw originals up to 25MB
+const MAX_UPLOAD_PAYLOAD_BYTES = 4 * 1024 * 1024; // Serverless safe payload limit after compression
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+function isSupportedImageFile(file: File): boolean {
+  if (ALLOWED_IMAGE_MIME_TYPES.has(file.type)) return true;
+  return /\.(jpe?g|png|webp)$/i.test(file.name);
+}
 
 async function compressImageBeforeUpload(file: File): Promise<File> {
   if (typeof window === "undefined") return file;
@@ -111,9 +145,20 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
     }
 
     // Step down quality if still above 3MB
-    while (blob && blob.size > MAX_BYTES && quality > 0.5) {
+    while (blob && blob.size > MAX_BYTES && quality > 0.35) {
       quality = Number((quality - 0.1).toFixed(2));
       blob = await encodeBlob(mimeType, quality);
+    }
+
+    // Extra dimension step-down safety for ultra-dense 25MB images
+    if (blob && blob.size > MAX_BYTES) {
+      canvas.width = Math.round(width * 0.78);
+      canvas.height = Math.round(height * 0.78);
+      const retryCtx = canvas.getContext("2d");
+      if (retryCtx) {
+        retryCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        blob = await encodeBlob(mimeType, 0.78);
+      }
     }
 
     if (!blob) return file;
@@ -130,7 +175,9 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
 interface AdminDashboardClientProps {
   initialAlbums: AlbumData[];
   initialProfile: ProfileData;
+  initialAppearance?: SiteAppearance;
   userEmail: string;
+  isDeveloper?: boolean;
   sanityWriteReady: boolean;
 }
 
@@ -154,6 +201,11 @@ function createBlankAlbum(order: number): AlbumData {
     visibility: "public",
     isVisible: true,
     order,
+    allowDownload: false,
+    accessPassword: "",
+    hasPassword: false,
+    protectImages: false,
+    watermarkText: "",
     coverImageUrl: "",
     photos: [],
   };
@@ -162,11 +214,23 @@ function createBlankAlbum(order: number): AlbumData {
 export function AdminDashboardClient({
   initialAlbums,
   initialProfile,
+  initialAppearance = DEFAULT_APPEARANCE,
   userEmail,
+  isDeveloper = false,
   sanityWriteReady,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"albums" | "profile">("albums");
+  const [activeTab, setActiveTab] = useState<
+    "albums" | "profile" | "appearance"
+  >("albums");
+  const [appearance, setAppearance] =
+    useState<SiteAppearance>(initialAppearance);
+  const [togglingAppearanceLock, setTogglingAppearanceLock] = useState(false);
+
+  const canSeeAppearanceTab =
+    isDeveloper || !appearance.lockAppearanceForClients;
+  const effectiveTab =
+    activeTab === "appearance" && !canSeeAppearanceTab ? "albums" : activeTab;
 
   // Albums state
   const [albums, setAlbums] = useState<AlbumData[]>(initialAlbums);
@@ -194,6 +258,7 @@ export function AdminDashboardClient({
   const [reorderingAlbums, setReorderingAlbums] = useState(false);
   const [copiedAlbumId, setCopiedAlbumId] = useState<string | null>(null);
   const [isDropActive, setIsDropActive] = useState(false);
+  const [externalVideoUrlDraft, setExternalVideoUrlDraft] = useState("");
 
   // Storage usage & Comp Card Picker state
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
@@ -205,6 +270,23 @@ export function AdminDashboardClient({
   // Delete confirmation modal state
   const [albumToDelete, setAlbumToDelete] = useState<AlbumData | null>(null);
   const [deletingAlbum, setDeletingAlbum] = useState(false);
+
+  // Developer-only full portfolio reset modal state
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetConfirmInput, setResetConfirmInput] = useState("");
+  const [resettingPortfolio, setResettingPortfolio] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  // Link-in-Bio (/links) & 1-Click JSON Backup state
+  const [copiedBioLink, setCopiedBioLink] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [importingBackup, setImportingBackup] = useState(false);
+  const [pendingBackupImport, setPendingBackupImport] = useState<{
+    fileName: string;
+    exportedAt?: string;
+    albumsCount: number;
+    payload: Record<string, unknown>;
+  } | null>(null);
 
   // Profile state
   const [profile, setProfile] = useState<ProfileData>(initialProfile);
@@ -225,7 +307,9 @@ export function AdminDashboardClient({
   const albumFilesInputRef = useRef<HTMLInputElement | null>(null);
   const heroFileInputRef = useRef<HTMLInputElement | null>(null);
   const polaroidFileInputRef = useRef<HTMLInputElement | null>(null);
+  const walkVideoInputRef = useRef<HTMLInputElement | null>(null);
   const compCardFileInputRef = useRef<HTMLInputElement | null>(null);
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
   const editorPanelRef = useRef<HTMLElement | null>(null);
 
   const showToast = (message: string, isError = false) => {
@@ -332,10 +416,12 @@ export function AdminDashboardClient({
     for (const alb of albums) {
       addPhoto(alb.coverImageUrl, `${alb.title} (Portada)`);
       alb.photos.forEach((p, idx) => {
-        addPhoto(
-          p.imageUrl,
-          `${alb.title} · #${String(idx + 1).padStart(2, "0")}`
-        );
+        if (!isVideoMediaItem(p)) {
+          addPhoto(
+            p.imageUrl,
+            `${alb.title} · #${String(idx + 1).padStart(2, "0")}`
+          );
+        }
       });
     }
     return list;
@@ -359,18 +445,69 @@ export function AdminDashboardClient({
     });
   }, [profile.compCardPhotos, profile.polaroidImageUrl, profile.heroImageUrl, allLibraryPhotos]);
 
-  // Upload helper to /api/admin/upload (with automatic Canvas compression < 3MB)
+  // Upload helper to /api/admin/upload (accepts up to 25MB raw, compresses < 3MB before validating payload)
   const uploadSingleFile = async (file: File, progressPrefix?: string) => {
+    if (!isSupportedImageFile(file)) {
+      throw new Error(
+        "Formato de imagen no soportado. Usá archivos JPG, PNG o WEBP."
+      );
+    }
+    if (file.size > MAX_RAW_IMAGE_BYTES) {
+      throw new Error(
+        "La imagen original supera los 25MB permitidos. Elegí un JPG, PNG o WEBP de hasta 25MB."
+      );
+    }
     if (progressPrefix) {
-      setUploadingStatus(`${progressPrefix} (Comprimiendo a WebP/JPEG...)`);
+      setUploadingStatus(`${progressPrefix} (Optimizando foto en alta calidad...)`);
     }
     const compressedFile = await compressImageBeforeUpload(file);
+    if (compressedFile.size > MAX_UPLOAD_PAYLOAD_BYTES) {
+      throw new Error(
+        "La imagen optimizada supera el límite de envío (4MB). Probá con una resolución menor."
+      );
+    }
     if (progressPrefix) {
       const sizeKb = Math.round(compressedFile.size / 1024);
-      setUploadingStatus(`${progressPrefix} (Subiendo ${sizeKb} KB a Sanity...)`);
+      setUploadingStatus(`${progressPrefix} (Subiendo ${sizeKb} KB...)`);
     }
     const formData = new FormData();
     formData.append("file", compressedFile);
+    const res = await fetch("/api/admin/upload", {
+      method: "POST",
+      body: formData,
+    });
+    let data: { assetId?: string; url?: string; error?: string } = {};
+    try {
+      data = (await res.json()) as {
+        assetId?: string;
+        url?: string;
+        error?: string;
+      };
+    } catch {
+      throw new Error("El archivo excede el tamaño permitido por el servidor.");
+    }
+    if (!res.ok || !data.assetId || !data.url) {
+      throw new Error(data.error || "Error al subir imagen.");
+    }
+    return { assetId: data.assetId, url: data.url };
+  };
+
+  // Upload short video clip (.mp4 / .webm, strictly <= 4MB for Vercel Serverless)
+  const uploadShortVideoClip = async (file: File, progressPrefix?: string) => {
+    if (file.type !== "video/mp4" && file.type !== "video/webm") {
+      throw new Error("Formato de video no soportado. Usá archivos .MP4 o .WebM.");
+    }
+    if (file.size > MAX_SHORT_VIDEO_BYTES) {
+      throw new Error(
+        "El clip supera los 4MB permitidos para subida directa. Usá un link externo de Vimeo, YouTube o MP4."
+      );
+    }
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    if (progressPrefix) {
+      setUploadingStatus(`${progressPrefix} (Subiendo clip ${sizeMb} MB a Sanity...)`);
+    }
+    const formData = new FormData();
+    formData.append("file", file);
     const res = await fetch("/api/admin/upload", {
       method: "POST",
       body: formData,
@@ -381,63 +518,169 @@ export function AdminDashboardClient({
       error?: string;
     };
     if (!res.ok || !data.assetId || !data.url) {
-      throw new Error(data.error || "Error al subir imagen a Sanity Assets.");
+      throw new Error(data.error || "Error al subir el clip de video a Sanity.");
     }
     return { assetId: data.assetId, url: data.url };
   };
 
-  // Multiple album photos upload
+  // Multiple album photos & short video clips upload
   const handleUploadAlbumPhotos = async (files: FileList | File[]) => {
     if (!editingAlbum) return;
     const list = Array.from(files);
     if (list.length === 0) return;
 
     try {
-      const uploadedPhotos: AlbumPhoto[] = [];
+      const uploadedItems: AlbumPhoto[] = [];
       const hadExistingCover = editingAlbum.photos.some((p) => p.isCover);
       for (let i = 0; i < list.length; i++) {
-        const prefix = `Foto ${i + 1} de ${list.length}`;
-        const { assetId, url } = await uploadSingleFile(list[i], prefix);
-        uploadedPhotos.push({
-          _key: `photo-${Date.now()}-${i}`,
-          imageUrl: url,
-          image: {
-            _type: "image",
-            asset: { _ref: assetId, _id: assetId, url },
-          },
-          caption: "",
-          tag: "Editorial · Hi-Res",
-          isCover: !hadExistingCover && editingAlbum.photos.length === 0 && i === 0,
-          focalX: 50,
-          focalY: 50,
-        });
+        const currentFile = list[i];
+        const isVideo = currentFile.type.startsWith("video/");
+        const prefix = `${isVideo ? "Clip" : "Foto"} ${i + 1} de ${list.length}`;
+
+        if (isVideo) {
+          const { assetId, url } = await uploadShortVideoClip(currentFile, prefix);
+          uploadedItems.push({
+            _key: `video-${Date.now()}-${i}`,
+            mediaType: "video",
+            imageUrl: "",
+            videoUrl: url,
+            videoAsset: {
+              _type: "file",
+              asset: {
+                _ref: assetId,
+                _id: assetId,
+                url,
+                mimeType: currentFile.type,
+                size: currentFile.size,
+              },
+            },
+            caption: "",
+            tag: "Editorial · Motion",
+            isCover:
+              !hadExistingCover && editingAlbum.photos.length === 0 && i === 0,
+            focalX: 50,
+            focalY: 50,
+          });
+        } else {
+          const { assetId, url } = await uploadSingleFile(currentFile, prefix);
+          uploadedItems.push({
+            _key: `photo-${Date.now()}-${i}`,
+            mediaType: "photo",
+            imageUrl: url,
+            image: {
+              _type: "image",
+              asset: { _ref: assetId, _id: assetId, url },
+            },
+            caption: "",
+            tag: "Editorial · Hi-Res",
+            isCover:
+              !hadExistingCover && editingAlbum.photos.length === 0 && i === 0,
+            focalX: 50,
+            focalY: 50,
+          });
+        }
       }
 
       setEditingAlbum((prev) => {
         if (!prev) return prev;
-        const merged = [...prev.photos, ...uploadedPhotos];
+        const merged = [...prev.photos, ...uploadedItems];
         if (merged.length > 0 && !merged.some((p) => p.isCover)) {
           merged[0] = { ...merged[0], isCover: true };
         }
-        const coverPhoto = merged.find((p) => p.isCover) || merged[0];
+        const coverItem = merged.find((p) => p.isCover) || merged[0];
+        const fallbackStatic =
+          coverItem?.imageUrl ||
+          merged.find((p) => Boolean(p.imageUrl))?.imageUrl ||
+          prev.coverImageUrl ||
+          "";
+        const parsedVid =
+          coverItem && isVideoMediaItem(coverItem)
+            ? parseVideoSource(coverItem.videoUrl)
+            : null;
         return {
           ...prev,
-          coverImageUrl: coverPhoto?.imageUrl || prev.coverImageUrl || "",
-          coverImage: coverPhoto?.image || prev.coverImage,
+          coverImageUrl: fallbackStatic,
+          coverVideoUrl:
+            parsedVid?.kind === "direct" ? parsedVid.url : undefined,
+          coverImage: coverItem?.image || prev.coverImage,
           photos: merged,
         };
       });
 
-      showToast(`${uploadedPhotos.length} fotografía(s) comprimidas y cargadas`);
+      showToast(`${uploadedItems.length} archivo(s) cargados al álbum`);
       void fetchStorageStats();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Error al subir fotografías.",
+        err instanceof Error ? err.message : "Error al subir archivos.",
         true
       );
     } finally {
       setUploadingStatus(null);
     }
+  };
+
+  // Add external video link (.mp4, Vimeo, or YouTube) to album
+  const handleAddExternalVideoToAlbum = () => {
+    if (!editingAlbum) return;
+    const raw = externalVideoUrlDraft.trim();
+    if (!raw) return;
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== "http:" && u.protocol !== "https:") {
+        throw new Error("Invalid protocol");
+      }
+    } catch {
+      showToast(
+        "Ingresá una URL válida (https://...) de Vimeo, YouTube o .MP4.",
+        true
+      );
+      return;
+    }
+
+    const parsed = parseVideoSource(raw);
+    const defaultTag =
+      parsed?.kind === "youtube"
+        ? "YouTube · Reel"
+        : parsed?.kind === "vimeo"
+          ? "Vimeo · Reel"
+          : "Editorial · Motion";
+
+    const newItem: AlbumPhoto = {
+      _key: `extvid-${Date.now()}`,
+      mediaType: "video",
+      imageUrl: parsed?.thumbnailUrl || "",
+      videoUrl: raw,
+      caption: "",
+      tag: defaultTag,
+      isCover:
+        parsed?.kind === "direct" && editingAlbum.photos.length === 0,
+      focalX: 50,
+      focalY: 50,
+    };
+
+    setEditingAlbum((prev) => {
+      if (!prev) return prev;
+      const merged = [...prev.photos, newItem];
+      const coverItem = merged.find((p) => p.isCover) || merged[0];
+      const parsedCover =
+        coverItem && isVideoMediaItem(coverItem)
+          ? parseVideoSource(coverItem.videoUrl)
+          : null;
+      return {
+        ...prev,
+        coverImageUrl:
+          coverItem?.imageUrl ||
+          merged.find((p) => Boolean(p.imageUrl))?.imageUrl ||
+          prev.coverImageUrl ||
+          "",
+        coverVideoUrl:
+          parsedCover?.kind === "direct" ? parsedCover.url : prev.coverVideoUrl,
+        photos: merged,
+      };
+    });
+
+    setExternalVideoUrlDraft("");
+    showToast("Video externo agregado al álbum. Guardá para publicar.");
   };
 
   // Update 3-state visibility ("public" | "unlisted" | "private") in real time
@@ -565,6 +808,124 @@ export function AdminDashboardClient({
     }
   };
 
+  // Copy Link-in-Bio (/links) URL with visual confirmation
+  const handleCopyBioLink = async () => {
+    if (typeof window !== "undefined" && navigator.clipboard) {
+      const url = `${window.location.origin}/links`;
+      await navigator.clipboard.writeText(url);
+      setCopiedBioLink(true);
+      showToast("Link-in-Bio copiado: /links");
+      setTimeout(() => {
+        setCopiedBioLink(false);
+      }, 2400);
+    }
+  };
+
+  // Export 1-Click JSON Backup
+  const handleExportBackup = async () => {
+    if (exportingBackup) return;
+    setExportingBackup(true);
+    try {
+      const res = await fetch("/api/admin/backup", { cache: "no-store" });
+      if (!res.ok) {
+        let errMsg = "No se pudo exportar la copia de seguridad.";
+        try {
+          const errJson = (await res.json()) as { error?: string };
+          if (errJson.error) errMsg = errJson.error;
+        } catch {
+          // fallback message
+        }
+        throw new Error(errMsg);
+      }
+      const blob = await res.blob();
+      const today = new Date().toISOString().slice(0, 10);
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = `portfolio-backup-${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(downloadUrl);
+      showToast(`Respaldo descargado: portfolio-backup-${today}.json`);
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Error al exportar respaldo .JSON.",
+        true
+      );
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
+  // Parse & stage JSON backup file for confirmation before restoring
+  const handleSelectBackupFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.albums)) {
+        throw new Error(
+          "El archivo seleccionado no es un respaldo válido (.JSON)."
+        );
+      }
+      setPendingBackupImport({
+        fileName: file.name,
+        exportedAt:
+          typeof parsed.exportedAt === "string" ? parsed.exportedAt : undefined,
+        albumsCount: parsed.albums.length,
+        payload: parsed,
+      });
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "No se pudo leer el archivo .JSON seleccionado.",
+        true
+      );
+    }
+  };
+
+  // Confirm & execute JSON Backup Restore
+  const handleConfirmImportBackup = async () => {
+    if (!pendingBackupImport || importingBackup) return;
+    setImportingBackup(true);
+    try {
+      const res = await fetch("/api/admin/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pendingBackupImport.payload),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        restoredAlbums?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(
+          data.error || "No se pudo restaurar la copia de seguridad."
+        );
+      }
+      setPendingBackupImport(null);
+      showToast(
+        `Respaldo restaurado (${data.restoredAlbums ?? 0} álbumes actualizados)`
+      );
+      setTimeout(() => {
+        window.location.reload();
+      }, 650);
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Error al restaurar copia de seguridad.",
+        true
+      );
+      setImportingBackup(false);
+    }
+  };
+
   // Save (Create or Edit) Album
   const handleSaveAlbum = async () => {
     if (!editingAlbum) return;
@@ -593,15 +954,26 @@ export function AdminDashboardClient({
         throw new Error(data.error || "No se pudo guardar el álbum.");
       }
 
+      const chosenCover =
+        editingAlbum.photos.find((p) => p.isCover) || editingAlbum.photos[0];
+      const parsedChosenVid =
+        chosenCover && isVideoMediaItem(chosenCover)
+          ? parseVideoSource(chosenCover.videoUrl)
+          : null;
+      const cleanPass = editingAlbum.accessPassword?.trim() || "";
       const savedAlbum: AlbumData = {
         ...editingAlbum,
         _id: data._id,
         slug: data.slug,
         _updatedAt: new Date().toISOString(),
+        accessPassword: cleanPass || undefined,
+        hasPassword: Boolean(cleanPass),
         coverImageUrl:
-          editingAlbum.photos.find((p) => p.isCover)?.imageUrl ||
-          editingAlbum.photos[0]?.imageUrl ||
+          chosenCover?.imageUrl ||
+          editingAlbum.photos.find((p) => Boolean(p.imageUrl))?.imageUrl ||
           editingAlbum.coverImageUrl,
+        coverVideoUrl:
+          parsedChosenVid?.kind === "direct" ? parsedChosenVid.url : undefined,
       };
 
       setAlbums((prev) => {
@@ -662,6 +1034,94 @@ export function AdminDashboardClient({
     }
   };
 
+  // Developer-only toggle: lock/unlock Appearance tab for non-developer clients
+  const handleToggleAppearanceLock = async () => {
+    if (!isDeveloper || togglingAppearanceLock) return;
+    const nextLocked = !appearance.lockAppearanceForClients;
+    const prevAppearance = appearance;
+    const optimistic: SiteAppearance = {
+      ...appearance,
+      lockAppearanceForClients: nextLocked,
+    };
+    setAppearance(optimistic);
+    setTogglingAppearanceLock(true);
+
+    try {
+      const res = await fetch("/api/admin/appearance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appearance: optimistic }),
+      });
+      const data = (await res.json()) as {
+        appearance?: SiteAppearance;
+        error?: string;
+      };
+      if (!res.ok || !data.appearance) {
+        throw new Error(data.error || "No se pudo actualizar el candado.");
+      }
+      setAppearance(data.appearance);
+      showToast(
+        nextLocked
+          ? "Pestaña Apariencia bloqueada y oculta para clientes"
+          : "Pestaña Apariencia habilitada para clientes"
+      );
+      router.refresh();
+    } catch (err) {
+      setAppearance(prevAppearance);
+      showToast(
+        err instanceof Error ? err.message : "Error al cambiar candado.",
+        true
+      );
+    } finally {
+      setTogglingAppearanceLock(false);
+    }
+  };
+
+  // Developer-only full portfolio reset (two-step Sanity wipe)
+  const handleExecuteDeveloperReset = async () => {
+    if (!isDeveloper || resetConfirmInput !== "BORRAR TODO") return;
+    setResettingPortfolio(true);
+    try {
+      const res = await fetch("/api/admin/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmText: resetConfirmInput }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        deletedDocs?: number;
+        deletedAssets?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo resetear el portfolio.");
+      }
+
+      try {
+        window.localStorage.removeItem("atelier-editorial-shortlist-v1");
+      } catch {
+        // ignore storage errors
+      }
+
+      setResetModalOpen(false);
+      setResetConfirmInput("");
+      showToast(
+        `Portfolio vacío (${data.deletedDocs ?? 0} docs · ${data.deletedAssets ?? 0} archivos eliminados)`
+      );
+      setTimeout(() => {
+        window.location.reload();
+      }, 650);
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Error al ejecutar el reseteo de desarrollador.",
+        true
+      );
+      setResettingPortfolio(false);
+    }
+  };
+
   // Photo actions inside editingAlbum
   const handleMarkPhotoAsCover = (photoKey: string) => {
     setEditingAlbum((prev) => {
@@ -671,9 +1131,19 @@ export function AdminDashboardClient({
         isCover: p._key === photoKey,
       }));
       const chosen = nextPhotos.find((p) => p._key === photoKey);
+      const parsedChosenVid =
+        chosen && isVideoMediaItem(chosen)
+          ? parseVideoSource(chosen.videoUrl)
+          : null;
+      const fallbackPoster =
+        chosen?.imageUrl ||
+        nextPhotos.find((p) => Boolean(p.imageUrl))?.imageUrl ||
+        prev.coverImageUrl;
       return {
         ...prev,
-        coverImageUrl: chosen?.imageUrl || prev.coverImageUrl,
+        coverImageUrl: fallbackPoster,
+        coverVideoUrl:
+          parsedChosenVid?.kind === "direct" ? parsedChosenVid.url : undefined,
         coverImage: chosen?.image || prev.coverImage,
         photos: nextPhotos,
       };
@@ -687,11 +1157,20 @@ export function AdminDashboardClient({
       if (remaining.length > 0 && !remaining.some((p) => p.isCover)) {
         remaining[0] = { ...remaining[0], isCover: true };
       }
+      const chosen = remaining.find((p) => p.isCover) || remaining[0];
+      const parsedChosenVid =
+        chosen && isVideoMediaItem(chosen)
+          ? parseVideoSource(chosen.videoUrl)
+          : null;
       const nextCover =
-        remaining.find((p) => p.isCover)?.imageUrl || remaining[0]?.imageUrl || "";
+        chosen?.imageUrl ||
+        remaining.find((p) => Boolean(p.imageUrl))?.imageUrl ||
+        "";
       return {
         ...prev,
         coverImageUrl: nextCover,
+        coverVideoUrl:
+          parsedChosenVid?.kind === "direct" ? parsedChosenVid.url : undefined,
         photos: remaining,
       };
     });
@@ -749,6 +1228,46 @@ export function AdminDashboardClient({
     } finally {
       setUploadingStatus(null);
     }
+  };
+
+  // Upload short Walk Video clip (.mp4 / .webm <= 4MB) for /medidas
+  const handleUploadWalkVideo = async (file?: File) => {
+    if (!file) return;
+    try {
+      const { assetId, url } = await uploadShortVideoClip(file, "Walk Video");
+      setProfile((prev) => ({
+        ...prev,
+        walkVideoUrl: url,
+        walkVideoAsset: {
+          _type: "file",
+          asset: {
+            _ref: assetId,
+            _id: assetId,
+            url,
+            mimeType: file.type,
+            size: file.size,
+          },
+        },
+      }));
+      showToast("Walk Video subido. Guardá el perfil para publicar.");
+      void fetchStorageStats();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Error al subir Walk Video.",
+        true
+      );
+    } finally {
+      setUploadingStatus(null);
+    }
+  };
+
+  const handleRemoveWalkVideo = () => {
+    setProfile((prev) => ({
+      ...prev,
+      walkVideoUrl: "",
+      walkVideoAsset: undefined,
+    }));
+    showToast("Walk Video eliminado. Guardá el perfil para confirmar.");
   };
 
   // Upload new photo directly into a Comp Card slot (0..3)
@@ -857,7 +1376,7 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => setActiveTab("albums")}
               className={`h-full flex items-center font-label-caps uppercase transition-colors relative cursor-pointer ${
-                activeTab === "albums"
+                effectiveTab === "albums"
                   ? "text-on-surface after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-primary"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
@@ -868,17 +1387,48 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => setActiveTab("profile")}
               className={`h-full flex items-center font-label-caps uppercase transition-colors relative cursor-pointer ${
-                activeTab === "profile"
+                effectiveTab === "profile"
                   ? "text-on-surface after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-primary"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
               Mi Perfil y Medidas
             </button>
+            {canSeeAppearanceTab && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("appearance")}
+                className={`h-full flex items-center gap-1.5 font-label-caps uppercase transition-colors relative cursor-pointer ${
+                  effectiveTab === "appearance"
+                    ? "text-on-surface after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span>Apariencia</span>
+                {isDeveloper && appearance.lockAppearanceForClients && (
+                  <span
+                    title="Bloqueada para clientes"
+                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35"
+                  >
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>Bloqueada</span>
+                  </span>
+                )}
+              </button>
+            )}
           </nav>
 
-          <div className="flex items-center gap-3 md:gap-space-md">
+          <div className="flex items-center gap-2.5 md:gap-space-md">
             <ThemeToggle />
+
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              title="Abrir Guía Rápida de uso"
+              className="px-2.5 py-1 border border-outline-variant/50 hover:border-on-surface bg-surface-container-low/70 hover:bg-surface-container font-label-caps uppercase tracking-wider text-on-surface transition-colors cursor-pointer shrink-0"
+            >
+              ? Guía
+            </button>
 
             <Link
               href="/"
@@ -912,7 +1462,7 @@ export function AdminDashboardClient({
             type="button"
             onClick={() => setActiveTab("albums")}
             className={`flex-1 py-2.5 font-label-caps uppercase text-center ${
-              activeTab === "albums"
+              effectiveTab === "albums"
                 ? "bg-primary text-on-primary"
                 : "text-on-surface-variant"
             }`}
@@ -923,13 +1473,29 @@ export function AdminDashboardClient({
             type="button"
             onClick={() => setActiveTab("profile")}
             className={`flex-1 py-2.5 font-label-caps uppercase text-center ${
-              activeTab === "profile"
+              effectiveTab === "profile"
                 ? "bg-primary text-on-primary"
                 : "text-on-surface-variant"
             }`}
           >
-            Mi Perfil y Medidas
+            Perfil
           </button>
+          {canSeeAppearanceTab && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("appearance")}
+              className={`flex-1 py-2.5 font-label-caps uppercase text-center inline-flex items-center justify-center gap-1 ${
+                effectiveTab === "appearance"
+                  ? "bg-primary text-on-primary"
+                  : "text-on-surface-variant"
+              }`}
+            >
+              <span>Apariencia</span>
+              {isDeveloper && appearance.lockAppearanceForClients && (
+                <Lock className="w-3 h-3" />
+              )}
+            </button>
+          )}
         </div>
       </header>
 
@@ -955,7 +1521,16 @@ export function AdminDashboardClient({
         {/* ==================================================================
             TAB 1: MIS ÁLBUMES (Exact Stitch Screen 4 Layout)
            ================================================================== */}
-        {activeTab === "albums" ? (
+        {effectiveTab === "appearance" && canSeeAppearanceTab ? (
+          <AdminAppearanceTab
+            appearance={appearance}
+            profile={profile}
+            albums={albums}
+            isDeveloper={isDeveloper}
+            onSaved={(next) => setAppearance(next)}
+            onNotify={showToast}
+          />
+        ) : effectiveTab === "albums" ? (
           <div className="w-full px-margin-mobile md:px-margin py-space-lg">
             {/* Editorial View Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-md pb-space-md">
@@ -1141,7 +1716,7 @@ export function AdminDashboardClient({
                           <div className="flex flex-col sm:flex-row gap-space-md items-start">
                             {/* Cover Preview */}
                             <div className="relative w-full sm:w-36 h-48 bg-surface-container overflow-hidden shrink-0">
-                              {album.coverImageUrl && (
+                              {album.coverImageUrl ? (
                                 <EditorialImage
                                   src={album.coverImageUrl}
                                   alt={album.title}
@@ -1152,7 +1727,15 @@ export function AdminDashboardClient({
                                     objectPosition: `${focalX}% ${focalY}%`,
                                   }}
                                 />
-                              )}
+                              ) : album.coverVideoUrl ? (
+                                <video
+                                  src={album.coverVideoUrl}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full h-full object-cover grayscale"
+                                />
+                              ) : null}
                               {currentVisibility === "public" ? (
                                 <span className="absolute top-2 left-2 bg-primary text-on-primary font-label-sm px-1.5 py-0.5 tracking-widest uppercase">
                                   #{String(albumIdx + 1).padStart(2, "0")} · Público
@@ -1262,9 +1845,31 @@ export function AdminDashboardClient({
                                   </div>
                                 </div>
 
-                                <h2 className="font-headline-md text-on-surface mt-1">
-                                  {album.title}
-                                </h2>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <h2 className="font-headline-md text-on-surface">
+                                    {album.title}
+                                  </h2>
+                                  {Boolean(
+                                    album.accessPassword?.trim() ||
+                                      album.hasPassword
+                                  ) && (
+                                    <span
+                                      title="Protegido con contraseña de acceso"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-surface-container border border-outline-variant/45 text-secondary font-label-sm uppercase shrink-0"
+                                    >
+                                      <Lock className="w-3 h-3" strokeWidth={1.8} />
+                                      <span className="hidden sm:inline">Clave</span>
+                                    </span>
+                                  )}
+                                  {Boolean(album.protectImages) && (
+                                    <span
+                                      title="Marca de agua y bloqueo de clic derecho activos"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-surface-container border border-outline-variant/45 text-secondary font-label-sm uppercase shrink-0"
+                                    >
+                                      <Shield className="w-3 h-3" strokeWidth={1.8} />
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="font-body-md text-on-surface-variant mt-1">
                                   {album.photos.length} fotos · Fotografía:{" "}
                                   {album.credits.photography || "—"} · Styling:{" "}
@@ -1409,7 +2014,7 @@ export function AdminDashboardClient({
                             : "border-transparent text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
-                        {`Fotos (${editingAlbum.photos.length})`}
+                        {`Fotos & Media (${editingAlbum.photos.length})`}
                       </button>
                     </div>
 
@@ -1707,6 +2312,136 @@ export function AdminDashboardClient({
                             </div>
                           </div>
 
+                          {/* Optional Access Password (Embargos / Unreleased Campaigns) */}
+                          <div>
+                            <label className="font-label-caps uppercase text-secondary mb-1 flex items-center gap-1.5">
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Contraseña de acceso (opcional)</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={editingAlbum.accessPassword || ""}
+                              onChange={(e) =>
+                                setEditingAlbum({
+                                  ...editingAlbum,
+                                  accessPassword: e.target.value,
+                                  hasPassword: Boolean(e.target.value.trim()),
+                                })
+                              }
+                              placeholder="Dejar vacío para acceso libre"
+                              className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                            <p className="text-[11px] text-neutral-400 mt-1">
+                              Ideal para embargos o campañas inéditas: pide clave antes de mostrar las fotos a visitantes externos.
+                            </p>
+                          </div>
+
+                          {/* Agency .ZIP Download Permission Toggle */}
+                          <div className="bg-surface-container-low/70 border border-outline-variant/35 p-3 flex items-center justify-between gap-3">
+                            <div>
+                              <span className="font-label-caps uppercase text-on-surface flex items-center gap-1.5">
+                                <Download className="w-3.5 h-3.5 text-secondary" />
+                                <span>Permitir descarga a agencias (.ZIP)</span>
+                              </span>
+                              <p className="text-[11px] text-neutral-400 mt-0.5">
+                                Muestra el botón &ldquo;Descargar serie (.ZIP)&rdquo; en /album/{editingAlbum.slug || "slug"} para directores de casting.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={Boolean(editingAlbum.allowDownload)}
+                              onClick={() =>
+                                setEditingAlbum({
+                                  ...editingAlbum,
+                                  allowDownload: !editingAlbum.allowDownload,
+                                })
+                              }
+                              className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                            >
+                              <span
+                                className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                                  editingAlbum.allowDownload
+                                    ? "bg-primary"
+                                    : "bg-surface-container-highest"
+                                }`}
+                              >
+                                <span
+                                  className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                                    editingAlbum.allowDownload
+                                      ? "translate-x-4"
+                                      : "translate-x-0"
+                                  }`}
+                                />
+                              </span>
+                            </button>
+                          </div>
+
+                          {/* Subtle Watermark + Right-Click Protection Toggle */}
+                          <div className="bg-surface-container-low/70 border border-outline-variant/35 p-3 space-y-2.5">
+                            <div className="flex items-center justify-between gap-3">
+                              <div>
+                                <span className="font-label-caps uppercase text-on-surface flex items-center gap-1.5">
+                                  <Shield className="w-3.5 h-3.5 text-secondary" />
+                                  <span>
+                                    Proteger fotos (marca de agua y bloqueo de clic derecho)
+                                  </span>
+                                </span>
+                                <p className="text-[11px] text-neutral-400 mt-0.5">
+                                  Bloquea clic derecho y arrastre, y aplica una firma tipográfica sutil sobre cada toma.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={Boolean(editingAlbum.protectImages)}
+                                onClick={() =>
+                                  setEditingAlbum({
+                                    ...editingAlbum,
+                                    protectImages: !editingAlbum.protectImages,
+                                  })
+                                }
+                                className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                              >
+                                <span
+                                  className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                                    editingAlbum.protectImages
+                                      ? "bg-primary"
+                                      : "bg-surface-container-highest"
+                                  }`}
+                                >
+                                  <span
+                                    className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                                      editingAlbum.protectImages
+                                        ? "translate-x-4"
+                                        : "translate-x-0"
+                                    }`}
+                                  />
+                                </span>
+                              </button>
+                            </div>
+
+                            {editingAlbum.protectImages && (
+                              <div className="pt-1 border-t border-outline-variant/25">
+                                <label className="block font-label-sm uppercase text-secondary mb-1">
+                                  Texto de marca de agua (opcional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={editingAlbum.watermarkText || ""}
+                                  onChange={(e) =>
+                                    setEditingAlbum({
+                                      ...editingAlbum,
+                                      watermarkText: e.target.value,
+                                    })
+                                  }
+                                  placeholder={`Vacío = © ${profile.name.trim() || siteConfig.brandName}`}
+                                  className="w-full bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                                />
+                              </div>
+                            )}
+                          </div>
+
                           <div>
                             <label className="block font-label-caps uppercase text-secondary mb-1">
                               Descripción Editorial
@@ -1743,12 +2478,12 @@ export function AdminDashboardClient({
                         <>
                           {/* Drag & Drop Multi-Upload Zone */}
                           <div className="space-y-2">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
                               <label className="font-label-caps uppercase text-secondary">
-                                Carga de Fotografías
+                                Carga de Fotos y Clips Cortos
                               </label>
                               <span className="font-label-sm text-on-surface-variant">
-                                Compresión automática WebP/JPEG &lt; 3MB
+                                Fotos en alta calidad (auto-optimizadas) · Clips MP4/WebM &lt;4MB
                               </span>
                             </div>
 
@@ -1756,7 +2491,7 @@ export function AdminDashboardClient({
                               ref={albumFilesInputRef}
                               type="file"
                               multiple
-                              accept="image/jpeg,image/png,image/webp"
+                              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
                               className="hidden"
                               onChange={(e) => {
                                 if (e.target.files) {
@@ -1802,13 +2537,45 @@ export function AdminDashboardClient({
                                     strokeWidth={1.5}
                                   />
                                   <p className="font-title-md text-on-surface">
-                                    Arrastrá tus fotos acá o hacé clic para subir
+                                    Arrastrá fotos o clips cortos acá, o hacé clic para subir
                                   </p>
                                   <p className="font-label-sm text-on-surface-variant mt-1 uppercase tracking-wider">
-                                    Se optimizan automáticamente (máx 2400px · &lt;3MB)
+                                    FOTOS JPG, PNG, WEBP (SE OPTIMIZAN SOLAS) · CLIPS .MP4 / .WEBM (MÁX. 4MB)
                                   </p>
                                 </>
                               )}
+                            </div>
+
+                            {/* External Video URL Adder (Vimeo, YouTube or direct .MP4) */}
+                            <div className="bg-surface-container-low/70 border border-outline-variant/35 p-2.5 space-y-1.5">
+                              <label className="font-label-sm uppercase text-secondary flex items-center gap-1.5">
+                                <Film className="w-3.5 h-3.5" />
+                                <span>O agregar reel / video por link externo (sin límite de peso)</span>
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="url"
+                                  value={externalVideoUrlDraft}
+                                  onChange={(e) =>
+                                    setExternalVideoUrlDraft(e.target.value)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleAddExternalVideoToAlbum();
+                                    }
+                                  }}
+                                  placeholder="Ej. https://vimeo.com/..., https://youtu.be/... o URL .mp4"
+                                  className="flex-1 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleAddExternalVideoToAlbum}
+                                  className="px-3 py-1.5 bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary font-label-sm uppercase tracking-wider cursor-pointer shrink-0"
+                                >
+                                  + Agregar
+                                </button>
+                              </div>
                             </div>
                           </div>
 
@@ -1836,6 +2603,12 @@ export function AdminDashboardClient({
                                   );
                                   const fx = photo.focalX ?? 50;
                                   const fy = photo.focalY ?? 50;
+                                  const isVid = isVideoMediaItem(photo);
+                                  const parsedVid = isVid
+                                    ? parseVideoSource(photo.videoUrl)
+                                    : null;
+                                  const canBeCover =
+                                    !isVid || parsedVid?.kind === "direct";
 
                                   return (
                                     <div
@@ -1879,19 +2652,55 @@ export function AdminDashboardClient({
                                             : "border-outline-variant/30"
                                       }`}
                                     >
-                                      <EditorialImage
-                                        src={photo.imageUrl}
-                                        alt={
-                                          photo.caption ||
-                                          `Fotografía ${idx + 1}`
-                                        }
-                                        fill
-                                        sizes="160px"
-                                        className="object-cover"
-                                        style={{
-                                          objectPosition: `${fx}% ${fy}%`,
-                                        }}
-                                      />
+                                      {isVid && parsedVid?.kind === "direct" ? (
+                                        <video
+                                          src={parsedVid.url}
+                                          poster={photo.imageUrl || undefined}
+                                          muted
+                                          loop
+                                          playsInline
+                                          preload="metadata"
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : photo.imageUrl ? (
+                                        <EditorialImage
+                                          src={photo.imageUrl}
+                                          alt={
+                                            photo.caption ||
+                                            `Media ${idx + 1}`
+                                          }
+                                          fill
+                                          sizes="160px"
+                                          className="object-cover"
+                                          style={{
+                                            objectPosition: `${fx}% ${fy}%`,
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full bg-neutral-900 text-white flex flex-col items-center justify-center p-3 text-center gap-1.5">
+                                          <Film className="w-6 h-6 opacity-80" />
+                                          <span className="font-label-sm uppercase tracking-widest text-[10px]">
+                                            {parsedVid?.kind === "vimeo"
+                                              ? "Vimeo Reel"
+                                              : parsedVid?.kind === "youtube"
+                                                ? "YouTube Reel"
+                                                : "Video"}
+                                          </span>
+                                        </div>
+                                      )}
+
+                                      {isVid && (
+                                        <div className="absolute bottom-1.5 left-1.5 z-10 bg-black/80 text-white font-label-sm px-1.5 py-0.5 uppercase flex items-center gap-1 text-[10px]">
+                                          <Film className="w-3 h-3" />
+                                          <span>
+                                            {parsedVid?.kind === "youtube"
+                                              ? "YT"
+                                              : parsedVid?.kind === "vimeo"
+                                                ? "Vimeo"
+                                                : "Clip"}
+                                          </span>
+                                        </div>
+                                      )}
 
                                       {photo.isCover && (
                                         <div className="absolute top-1.5 left-1.5 z-10 bg-primary text-on-primary font-label-sm px-1.5 py-0.5 uppercase flex items-center gap-1">
@@ -1902,20 +2711,22 @@ export function AdminDashboardClient({
 
                                       {/* Persistent Discreet Caption & Focal Badges */}
                                       <div className="absolute bottom-1.5 right-1.5 z-10 flex items-center gap-1">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setFocalModalTarget({
-                                              type: "albumPhoto",
-                                              photoKey: photo._key,
-                                            });
-                                          }}
-                                          title="Fijar punto focal (rostro)"
-                                          className="w-6 h-6 bg-black/75 hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
-                                        >
-                                          <Crosshair className="w-3.5 h-3.5" />
-                                        </button>
+                                        {!isVid && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setFocalModalTarget({
+                                                type: "albumPhoto",
+                                                photoKey: photo._key,
+                                              });
+                                            }}
+                                            title="Fijar punto focal (rostro)"
+                                            className="w-6 h-6 bg-black/75 hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
+                                          >
+                                            <Crosshair className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
                                         <button
                                           type="button"
                                           onClick={(e) => {
@@ -1977,7 +2788,7 @@ export function AdminDashboardClient({
                                               e.stopPropagation();
                                               handleDeletePhoto(photo._key);
                                             }}
-                                            title="Eliminar foto"
+                                            title="Eliminar ítem"
                                             className="w-6 h-6 rounded-full bg-black/80 hover:bg-error text-white flex items-center justify-center cursor-pointer"
                                           >
                                             <X className="w-3.5 h-3.5" />
@@ -1986,19 +2797,28 @@ export function AdminDashboardClient({
 
                                         <div className="flex items-center justify-between gap-1 pointer-events-auto">
                                           {!photo.isCover ? (
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleMarkPhotoAsCover(
-                                                  photo._key
-                                                );
-                                              }}
-                                              className="bg-white text-[#0a0a0a] font-label-sm uppercase py-1 px-2 text-center hover:bg-neutral-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                                            >
-                                              <Star className="w-2.5 h-2.5" />
-                                              <span>★ Portada</span>
-                                            </button>
+                                            canBeCover ? (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleMarkPhotoAsCover(
+                                                    photo._key
+                                                  );
+                                                }}
+                                                className="bg-white text-[#0a0a0a] font-label-sm uppercase py-1 px-2 text-center hover:bg-neutral-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                                              >
+                                                <Star className="w-2.5 h-2.5" />
+                                                <span>★ Portada</span>
+                                              </button>
+                                            ) : (
+                                              <span
+                                                title="Solo fotos o clips cortos MP4/WebM pueden usarse como portada"
+                                                className="text-[9px] uppercase tracking-wider text-white/75 bg-black/70 px-1.5 py-0.5"
+                                              >
+                                                Reel Externo
+                                              </span>
+                                            )
                                           ) : (
                                             <span className="text-[10px] uppercase tracking-wider text-white/90 bg-black/70 px-1.5 py-0.5">
                                               ★ Portada
@@ -2006,20 +2826,22 @@ export function AdminDashboardClient({
                                           )}
 
                                           <div className="flex items-center gap-1">
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setFocalModalTarget({
-                                                  type: "albumPhoto",
-                                                  photoKey: photo._key,
-                                                });
-                                              }}
-                                              title="Ajustar punto focal"
-                                              className="w-6 h-6 bg-black/80 hover:bg-black text-white flex items-center justify-center cursor-pointer"
-                                            >
-                                              <Crosshair className="w-3.5 h-3.5" />
-                                            </button>
+                                            {!isVid && (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setFocalModalTarget({
+                                                    type: "albumPhoto",
+                                                    photoKey: photo._key,
+                                                  });
+                                                }}
+                                                title="Ajustar punto focal"
+                                                className="w-6 h-6 bg-black/80 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                                              >
+                                                <Crosshair className="w-3.5 h-3.5" />
+                                              </button>
+                                            )}
                                             <button
                                               type="button"
                                               onClick={(e) => {
@@ -2188,18 +3010,38 @@ export function AdminDashboardClient({
                 </h1>
               </div>
 
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="bg-primary hover:bg-secondary text-on-primary hover:text-on-secondary font-label-caps uppercase px-space-md py-3.5 tracking-widest transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2"
-              >
-                {savingProfile && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {savingProfile
-                    ? "Guardando Perfil..."
-                    : "Guardar Perfil y Medidas"}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyBioLink()}
+                  className="bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 text-on-surface font-label-caps uppercase px-space-md py-3.5 tracking-widest transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  {copiedBioLink ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-500" strokeWidth={1.9} />
+                      <span>¡Link-in-Bio copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="w-4 h-4" strokeWidth={1.7} />
+                      <span>Copiar Link-in-Bio (/links)</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="bg-primary hover:bg-secondary text-on-primary hover:text-on-secondary font-label-caps uppercase px-space-md py-3.5 tracking-widest transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                >
+                  {savingProfile && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {savingProfile
+                      ? "Guardando Perfil..."
+                      : "Guardar Perfil y Medidas"}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
@@ -2401,6 +3243,326 @@ export function AdminDashboardClient({
                   </div>
                 </div>
 
+                {/* Radar de Disponibilidad & Viajes (On Tour / Travel Notice) */}
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                  <div>
+                    <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4" />
+                      <span>Radar de Disponibilidad &amp; Viajes</span>
+                    </span>
+                    <p className="text-xs text-neutral-400 mt-0.5">
+                      Muestra una píldora editorial en el Hero y en /medidas. Si dejás vacíos los campos de próximo viaje, solo se muestra la ciudad actual. Si Ciudad Actual está vacía, la píldora se oculta.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block font-label-sm uppercase text-secondary mb-1">
+                      Estado del Radar
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          {
+                            id: "available",
+                            label: "Disponible",
+                            dot: "bg-emerald-500",
+                          },
+                          {
+                            id: "on_set",
+                            label: "En producción",
+                            dot: "bg-amber-500",
+                          },
+                          {
+                            id: "closed",
+                            label: "Agenda cerrada",
+                            dot: "bg-neutral-400",
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const currentStatus: AvailabilityStatus =
+                          profile.availabilityStatus || "available";
+                        const active = currentStatus === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setProfile({
+                                ...profile,
+                                availabilityStatus: opt.id,
+                              })
+                            }
+                            className={`p-2 border text-left transition-colors flex items-center gap-2 cursor-pointer ${
+                              active
+                                ? "border-primary bg-surface-container-low text-on-surface"
+                                : "border-outline-variant/35 text-on-surface-variant hover:text-on-surface"
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`}
+                            />
+                            <span className="font-label-sm uppercase font-semibold truncate">
+                              {opt.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-label-sm uppercase text-secondary mb-1">
+                      Ciudad Actual
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.currentCity || ""}
+                      placeholder="Ej. Buenos Aires, AR"
+                      onChange={(e) =>
+                        setProfile({ ...profile, currentCity: e.target.value })
+                      }
+                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-label-sm uppercase text-secondary mb-1">
+                        Próximo Destino (Opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.upcomingLocation || ""}
+                        placeholder="Ej. Madrid, ES"
+                        onChange={(e) =>
+                          setProfile({
+                            ...profile,
+                            upcomingLocation: e.target.value,
+                          })
+                        }
+                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-label-sm uppercase text-secondary mb-1">
+                        Fechas del Viaje (Opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.upcomingDates || ""}
+                        placeholder="Ej. 10 – 18 Mar"
+                        onChange={(e) =>
+                          setProfile({
+                            ...profile,
+                            upcomingDates: e.target.value,
+                          })
+                        }
+                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {Boolean(profile.currentCity?.trim()) && (
+                    <div className="pt-1">
+                      <span className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
+                        Vista previa en vivo
+                      </span>
+                      <AvailabilityRadarPill profile={profile} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Mini Availability Calendar (/medidas) */}
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <CalendarDays className="w-4 h-4" />
+                        <span>Calendario de disponibilidad</span>
+                      </span>
+                      <p className="text-xs text-neutral-400 mt-0.5">
+                        Muestra mes actual y siguiente en /medidas. Al tocar un día libre, las agencias pueden proponerte esa fecha por WhatsApp o Email.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(profile.showAvailabilityCalendar)}
+                      onClick={() =>
+                        setProfile({
+                          ...profile,
+                          showAvailabilityCalendar:
+                            !profile.showAvailabilityCalendar,
+                        })
+                      }
+                      className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                    >
+                      <span className="font-label-sm uppercase text-on-surface-variant">
+                        {profile.showAvailabilityCalendar ? "Visible" : "Oculto"}
+                      </span>
+                      <span
+                        className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                          profile.showAvailabilityCalendar
+                            ? "bg-primary"
+                            : "bg-surface-container-highest"
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                            profile.showAvailabilityCalendar
+                              ? "translate-x-4"
+                              : "translate-x-0"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+
+                  <AvailabilityCalendar
+                    mode="admin"
+                    busyDates={profile.busyDates || []}
+                    onChangeBusyDates={(nextBusyDates) =>
+                      setProfile({
+                        ...profile,
+                        busyDates: nextBusyDates,
+                      })
+                    }
+                  />
+                </div>
+
+                {/* Walk Video / Presentación (/medidas) */}
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <Film className="w-4 h-4" />
+                        <span>Walk Video / Presentación (/medidas)</span>
+                      </span>
+                      <p className="text-xs text-neutral-400 mt-0.5">
+                        Opcional. Subí un clip corto (.MP4/.WebM máx. 4MB) o pegá un link de Vimeo / YouTube. Si está vacío no se muestra en /medidas.
+                      </p>
+                    </div>
+                    {profile.walkVideoUrl?.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveWalkVideo}
+                        className="inline-flex items-center gap-1 font-label-sm uppercase text-error hover:opacity-80 cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Eliminar</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block font-label-sm uppercase text-secondary mb-1">
+                      Título / Etiqueta del Walk Video
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.walkVideoLabel || ""}
+                      placeholder="Ej. Walk Video 2026"
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          walkVideoLabel: e.target.value,
+                        })
+                      }
+                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <input
+                      ref={walkVideoInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUploadWalkVideo(f);
+                        e.target.value = "";
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      disabled={Boolean(uploadingStatus)}
+                      onClick={() => walkVideoInputRef.current?.click()}
+                      className="w-full py-2.5 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {uploadingStatus?.startsWith("Walk Video") ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>{uploadingStatus}</span>
+                        </>
+                      ) : (
+                        <>
+                          <CloudUpload className="w-4 h-4" />
+                          <span>Subir clip corto (.MP4 / .WebM · máx 4MB)</span>
+                        </>
+                      )}
+                    </button>
+
+                    <div>
+                      <label className="block font-label-sm uppercase text-on-surface-variant mb-1">
+                        O pegar link externo (Vimeo, YouTube o .MP4)
+                      </label>
+                      <input
+                        type="url"
+                        value={profile.walkVideoUrl || ""}
+                        placeholder="Ej. https://vimeo.com/123456789 o https://youtu.be/..."
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setProfile((prev) => ({
+                            ...prev,
+                            walkVideoUrl: nextVal,
+                            walkVideoAsset:
+                              prev.walkVideoAsset?.asset?.url === nextVal
+                                ? prev.walkVideoAsset
+                                : undefined,
+                          }));
+                        }}
+                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {profile.walkVideoUrl?.trim() && (() => {
+                    const parsedWalk = parseVideoSource(profile.walkVideoUrl);
+                    if (!parsedWalk) return null;
+                    return (
+                      <div className="pt-1">
+                        <span className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
+                          Vista previa activa
+                        </span>
+                        <div className="w-full bg-black border border-outline-variant/35 overflow-hidden">
+                          {parsedWalk.kind === "direct" ? (
+                            <video
+                              src={parsedWalk.url}
+                              controls
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full max-h-64 object-contain mx-auto"
+                            />
+                          ) : (
+                            <iframe
+                              src={parsedWalk.embedUrl}
+                              title={profile.walkVideoLabel || "Walk Video"}
+                              allow="fullscreen; picture-in-picture"
+                              allowFullScreen
+                              className="w-full aspect-video border-0"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
                 {/* Animated Sanity Asset Storage Progress Card */}
                 <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
                   <div className="flex items-center justify-between">
@@ -2419,10 +3581,33 @@ export function AdminDashboardClient({
 
                   {(() => {
                     const pct = storageStats?.percentage ?? 0;
+                    const usedBytes = storageStats?.usedBytes ?? 0;
                     const usedMb = storageStats?.usedMB ?? 0;
                     const usedGb = storageStats?.usedGB ?? 0;
-                    const limitGb = storageStats?.limitGB ?? 10;
-                    const availGb = Math.max(0, Number((limitGb - usedGb).toFixed(2)));
+                    const limitGb = storageStats?.limitGB ?? 100;
+                    const availGb = Math.max(
+                      0,
+                      Number((limitGb - usedGb).toFixed(2))
+                    );
+                    const totalFiles =
+                      (storageStats?.photosCount ?? 0) +
+                      (storageStats?.videosCount ?? 0);
+                    const hasAnyAsset = usedBytes > 0 || totalFiles > 0;
+                    const visualWidthPct = loadingStorage
+                      ? 0
+                      : hasAnyAsset
+                        ? Math.max(2.5, Math.min(100, pct))
+                        : 0;
+
+                    const usedFormatted =
+                      usedMb >= 1000
+                        ? `${usedGb} GB`
+                        : usedBytes > 0 && usedMb < 0.1
+                          ? `${Math.max(1, Math.round(usedBytes / 1000))} KB`
+                          : usedMb >= 10
+                            ? `${Math.round(usedMb)} MB`
+                            : `${Number(usedMb.toFixed(2))} MB`;
+
                     const barColorClass =
                       pct > 90
                         ? "bg-red-500"
@@ -2435,7 +3620,7 @@ export function AdminDashboardClient({
                         <div className="w-full h-2.5 bg-surface-container-high overflow-hidden rounded-full">
                           <div
                             style={{
-                              width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%`,
+                              width: `${visualWidthPct}%`,
                             }}
                             className={`h-full ${barColorClass} transition-all duration-1000 ease-out`}
                           />
@@ -2444,9 +3629,9 @@ export function AdminDashboardClient({
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
                           <span>
                             <strong className="text-on-surface">
-                              {usedMb < 1024 ? `${usedMb} MB` : `${usedGb} GB`}
+                              {usedFormatted} / {limitGb} GB usados
                             </strong>{" "}
-                            usados de {limitGb} GB ({availGb} GB libres)
+                            ({availGb} GB libres)
                           </span>
                           <span>
                             {loadingStorage
@@ -2948,6 +4133,266 @@ export function AdminDashboardClient({
                     </div>
                   </div>
                 </div>
+
+                {/* Native Link-in-Bio (/links) Custom Links & Quick Copy */}
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <Link2 className="w-4 h-4" />
+                        <span>Link-in-Bio nativo (/links)</span>
+                      </span>
+                      <p className="text-xs text-neutral-400 mt-0.5">
+                        Tu tarjeta vertical para Instagram/TikTok incluye automáticamente Portfolio, Medidas &amp; Comp Card, último álbum, WhatsApp y Email, más hasta 3 links extra.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <Link
+                        href="/links"
+                        target="_blank"
+                        className="font-label-sm uppercase text-on-surface hover:text-secondary underline underline-offset-4"
+                      >
+                        Ver /links ↗
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyBioLink()}
+                        className="px-2.5 py-1.5 bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 font-label-sm uppercase tracking-wider text-on-surface cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        {copiedBioLink ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            <span>¡Copiado!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>Copiar Link-in-Bio (/links)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-sm uppercase text-secondary">
+                        Links Extra Opcionales ({(profile.customLinks || []).length}/3)
+                      </span>
+                      {(profile.customLinks || []).length < 3 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const current: CustomBioLink[] = Array.isArray(
+                              profile.customLinks
+                            )
+                              ? profile.customLinks
+                              : [];
+                            if (current.length >= 3) return;
+                            setProfile({
+                              ...profile,
+                              customLinks: [
+                                ...current,
+                                {
+                                  _key: `link-${Date.now()}`,
+                                  label: "",
+                                  url: "",
+                                },
+                              ],
+                            });
+                          }}
+                          className="font-label-sm uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Agregar link extra</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {(profile.customLinks || []).length === 0 ? (
+                      <p className="text-xs text-neutral-400 bg-surface-container-low/50 border border-outline-variant/25 px-3 py-2">
+                        Sin links adicionales. Podés sumar prensa, agencia madre, TikTok o entrevistas.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(profile.customLinks || []).map((item, idx) => (
+                          <div
+                            key={item._key || `custom-link-${idx}`}
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface-container-low/50 border border-outline-variant/30 p-2"
+                          >
+                            <input
+                              type="text"
+                              value={item.label}
+                              placeholder="Etiqueta (ej. Nota en Vogue)"
+                              onChange={(e) => {
+                                const next = [...(profile.customLinks || [])];
+                                next[idx] = {
+                                  ...next[idx],
+                                  label: e.target.value,
+                                };
+                                setProfile({ ...profile, customLinks: next });
+                              }}
+                              className="sm:col-span-5 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.url}
+                              placeholder="https://..."
+                              onChange={(e) => {
+                                const next = [...(profile.customLinks || [])];
+                                next[idx] = {
+                                  ...next[idx],
+                                  url: e.target.value,
+                                };
+                                setProfile({ ...profile, customLinks: next });
+                              }}
+                              className="sm:col-span-6 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (profile.customLinks || []).filter(
+                                  (_, i) => i !== idx
+                                );
+                                setProfile({ ...profile, customLinks: next });
+                              }}
+                              title="Eliminar link"
+                              className="sm:col-span-1 p-1.5 text-on-surface-variant hover:text-error flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 1-Click Backup Card (Separate from Developer Zone) */}
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5 max-w-xl">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <FileJson className="w-4 h-4" />
+                        <span>Copia de seguridad</span>
+                      </span>
+                      <p className="text-xs text-neutral-400">
+                        Descargá o restaurá en 1 clic tu perfil, medidas, diseño y el orden/créditos de todos tus álbumes en un archivo .JSON seguro.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <input
+                        ref={backupFileInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleSelectBackupFile(f);
+                          e.target.value = "";
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        disabled={exportingBackup || importingBackup}
+                        onClick={() => void handleExportBackup()}
+                        className="px-3.5 py-2.5 bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 font-label-caps uppercase tracking-wider text-on-surface cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        {exportingBackup ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        <span>Exportar respaldo (.JSON)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={exportingBackup || importingBackup}
+                        onClick={() => backupFileInputRef.current?.click()}
+                        className="px-3.5 py-2.5 bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 font-label-caps uppercase tracking-wider text-on-surface cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Importar respaldo (.JSON)</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Developer-Only Zone: Appearance Lock & Full Template Reset */}
+                {isDeveloper && (
+                  <div className="border border-red-500/35 bg-surface-container-lowest p-space-md space-y-4">
+                    {/* Appearance Client Lock Switch */}
+                    <div className="flex items-center justify-between gap-4 pb-3.5 border-b border-outline-variant/25">
+                      <div className="space-y-0.5">
+                        <span className="font-label-caps uppercase tracking-widest text-on-surface flex items-center gap-1.5">
+                          <Lock className="w-3.5 h-3.5 text-secondary" strokeWidth={1.8} />
+                          <span>Bloquear pestaña Apariencia para clientes</span>
+                        </span>
+                        <p className="text-xs text-neutral-400">
+                          Si lo activás, ningún otro correo en ALLOWED_EMAILS verá ni podrá modificar la identidad visual; vos siempre tendrás acceso.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        disabled={togglingAppearanceLock}
+                        aria-checked={appearance.lockAppearanceForClients}
+                        onClick={() => void handleToggleAppearanceLock()}
+                        className="inline-flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="font-label-sm uppercase text-on-surface-variant">
+                          {appearance.lockAppearanceForClients
+                            ? "Bloqueada"
+                            : "Abierta"}
+                        </span>
+                        <span
+                          className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                            appearance.lockAppearanceForClients
+                              ? "bg-primary"
+                              : "bg-surface-container-highest"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                              appearance.lockAppearanceForClients
+                                ? "translate-x-4"
+                                : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Full Template Reset */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+                      <div className="space-y-1 max-w-xl">
+                        <span className="font-label-caps uppercase tracking-widest text-red-600 dark:text-red-400 flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.8} />
+                          <span>Zona de Desarrollador — Resetear Plantilla</span>
+                        </span>
+                        <p className="text-xs text-neutral-400 leading-relaxed">
+                          Visible exclusivamente para tu cuenta de desarrollador ({userEmail}). Elimina todos los álbumes, perfil, medidas, apariencia, métricas y todos los archivos de imagen/video en Sanity para entregar la plantilla limpia en cero.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetConfirmInput("");
+                          setResetModalOpen(true);
+                        }}
+                        className="px-space-md py-3 border border-red-500/60 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white transition-colors font-label-caps uppercase tracking-wider shrink-0 cursor-pointer"
+                      >
+                        Borrar todo y dejar web vacía
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </form>
@@ -2984,6 +4429,22 @@ export function AdminDashboardClient({
         }
 
         if (!imageUrl) return null;
+
+        const rawFileSegment = imageUrl.split("/").pop()?.split("?")[0] || "";
+        let decodedFileSegment = rawFileSegment;
+        try {
+          decodedFileSegment = decodeURIComponent(rawFileSegment);
+        } catch {
+          // keep rawFileSegment if malformed URI component
+        }
+        const fileName =
+          focalModalTarget.type === "albumPhoto" &&
+          titleLabel === "Fotografía del Álbum" &&
+          decodedFileSegment
+            ? decodedFileSegment
+            : decodedFileSegment && !titleLabel.includes(decodedFileSegment)
+              ? `${titleLabel} · ${decodedFileSegment}`
+              : titleLabel;
 
         const updateFocalCoordinates = (nextX: number, nextY: number) => {
           const clampedX = Math.max(0, Math.min(100, Math.round(nextX)));
@@ -3026,16 +4487,19 @@ export function AdminDashboardClient({
             onClick={() => setFocalModalTarget(null)}
           >
             <div
-              className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant/50 p-space-md space-y-space-sm"
+              className="overflow-hidden w-full max-w-2xl bg-surface-container-lowest border border-outline-variant/50 p-space-md space-y-space-sm"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="font-label-caps uppercase text-secondary tracking-widest block">
                     Selector de Punto Focal (Hotspot)
                   </span>
-                  <h3 className="font-headline-md text-on-surface truncate">
-                    {titleLabel}
+                  <h3
+                    title={fileName}
+                    className="font-headline-md text-on-surface truncate"
+                  >
+                    {fileName}
                   </h3>
                   <p className="text-xs text-neutral-400 mt-0.5">
                     Hacé clic sobre el rostro o centro de interés para evitar que se recorte en tarjetas y grillas.
@@ -3044,7 +4508,7 @@ export function AdminDashboardClient({
                 <button
                   type="button"
                   onClick={() => setFocalModalTarget(null)}
-                  className="text-on-surface-variant hover:text-on-surface p-1 cursor-pointer"
+                  className="shrink-0 text-on-surface-variant hover:text-on-surface p-1 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3171,6 +4635,156 @@ export function AdminDashboardClient({
           </div>
         </div>
       )}
+
+      {/* Backup Import Confirmation Modal */}
+      {pendingBackupImport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmar restauración de copia de seguridad"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !importingBackup && setPendingBackupImport(null)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-container-lowest border border-outline-variant/50 p-space-md space-y-space-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <span className="font-label-caps uppercase text-secondary tracking-widest flex items-center gap-1.5 mb-1">
+                <FileJson className="w-4 h-4" strokeWidth={1.7} />
+                <span>RESTAURAR COPIA DE SEGURIDAD</span>
+              </span>
+              <h3 className="font-headline-md text-on-surface">
+                ¿Importar respaldo y actualizar datos?
+              </h3>
+              <p className="font-body-md text-on-surface-variant mt-2 leading-relaxed">
+                Se sobrescribirán los textos de tu perfil y los metadatos de{" "}
+                <strong className="text-on-surface">
+                  {pendingBackupImport.albumsCount} álbum(es)
+                </strong>{" "}
+                desde{" "}
+                <strong className="text-on-surface break-all">
+                  {pendingBackupImport.fileName}
+                </strong>
+                . Tus fotos y videos ya subidos se conservan intactos.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-space-sm pt-1">
+              <button
+                type="button"
+                disabled={importingBackup}
+                onClick={() => setPendingBackupImport(null)}
+                className="px-space-md py-2.5 bg-surface-container-low text-on-surface font-label-caps uppercase cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={importingBackup}
+                onClick={() => void handleConfirmImportBackup()}
+                className="px-space-md py-2.5 bg-primary hover:bg-secondary text-on-primary hover:text-on-secondary font-label-caps uppercase cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 transition-colors"
+              >
+                {importingBackup && (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                )}
+                <span>
+                  {importingBackup
+                    ? "Importando..."
+                    : "Confirmar e Importar"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Developer-Only Full Reset Confirmation Modal */}
+      {isDeveloper && resetModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmar reseteo completo de plantilla"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !resettingPortfolio && setResetModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-container-lowest border border-red-500/50 p-space-md space-y-space-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <span className="font-label-caps uppercase text-red-600 dark:text-red-400 tracking-widest flex items-center gap-1.5 mb-1">
+                <AlertTriangle className="w-4 h-4" strokeWidth={1.8} />
+                <span>ACCIÓN IRREVERSIBLE · DESARROLLADOR</span>
+              </span>
+              <h3 className="font-headline-md text-on-surface">
+                Resetear Portfolio a Cero
+              </h3>
+              <p className="font-body-md text-on-surface-variant mt-2 leading-relaxed">
+                Se eliminarán todos los álbumes, textos de perfil, medidas, analíticas y el 100% de las fotos y videos almacenados en Sanity Assets.
+              </p>
+            </div>
+
+            <div>
+              <label className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
+                Escribí exactamente{" "}
+                <strong className="text-on-surface">BORRAR TODO</strong> para habilitar:
+              </label>
+              <input
+                type="text"
+                autoFocus
+                disabled={resettingPortfolio}
+                value={resetConfirmInput}
+                onChange={(e) => setResetConfirmInput(e.target.value)}
+                placeholder="BORRAR TODO"
+                className="w-full bg-surface-container-low border border-outline-variant/60 focus:border-red-500 px-3 py-2.5 font-label-caps tracking-widest text-on-surface outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-space-sm pt-1">
+              <button
+                type="button"
+                disabled={resettingPortfolio}
+                onClick={() => {
+                  setResetModalOpen(false);
+                  setResetConfirmInput("");
+                }}
+                className="px-space-md py-2.5 bg-surface-container-low text-on-surface font-label-caps uppercase cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={
+                  resetConfirmInput !== "BORRAR TODO" || resettingPortfolio
+                }
+                onClick={() => void handleExecuteDeveloperReset()}
+                className="px-space-md py-2.5 bg-red-600 hover:bg-red-700 text-white font-label-caps uppercase cursor-pointer inline-flex items-center gap-2 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+              >
+                {resettingPortfolio && (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                )}
+                <span>
+                  {resettingPortfolio
+                    ? "Vaciando Sanity..."
+                    : "Confirmar y Vaciar"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Interactive User Guide Modal */}
+      <AdminGuideModal
+        isOpen={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        appearanceLocked={Boolean(appearance.lockAppearanceForClients)}
+        onNavigateTab={(targetTab) => {
+          if (targetTab === "appearance" && !canSeeAppearanceTab) return;
+          setActiveTab(targetTab);
+        }}
+      />
 
       {/* Toast Notification */}
       {toast && (

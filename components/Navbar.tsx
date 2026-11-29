@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Magnet } from "./reactbits/Magnet";
 import { ThemeToggle } from "./ThemeToggle";
+import { useAppearance } from "./AppearanceProvider";
 import { LanguageToggle, useLanguage } from "./LanguageProvider";
 import type { ProfileData } from "@/lib/types";
 import { siteConfig } from "@/lib/siteConfig";
@@ -28,6 +29,7 @@ interface NavbarProps {
 export function Navbar({ profile }: NavbarProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const appearance = useAppearance();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -73,16 +75,16 @@ export function Navbar({ profile }: NavbarProps) {
 
   return (
     <>
-      <header className="no-print fixed top-0 left-0 w-full z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/25 transition-colors">
+      <header className="no-print fixed top-0 left-0 w-full z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/25 transition-colors glass-surface">
         <div className="h-20 w-full px-margin-mobile md:px-margin flex items-center justify-between">
           <Link
             href="/"
-            className="font-headline-md uppercase tracking-[0.2em] text-on-surface hover:opacity-70 transition-opacity"
+            className="font-headline-md uppercase tracking-[0.2em] text-on-surface hover:opacity-70 transition-opacity truncate max-w-[44vw] sm:max-w-none"
           >
             {brand}
           </Link>
 
-          <div className="flex items-center gap-3 md:gap-space-md">
+          <div className="flex items-center gap-2.5 md:gap-space-md">
             <nav className="hidden md:flex items-center gap-space-md">
               <Link
                 href="/#albumes-grid"
@@ -108,16 +110,16 @@ export function Navbar({ profile }: NavbarProps) {
                 <button
                   type="button"
                   onClick={openContact}
-                  className="font-label-caps uppercase px-space-md py-2.5 rounded-full bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors cursor-pointer"
+                  className="font-label-caps uppercase px-space-md py-2.5 rounded-full bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors cursor-pointer glass-sheen"
                 >
                   {t("navContact")}
                 </button>
               </Magnet>
             </nav>
 
-            <LanguageToggle className="hidden sm:inline-flex" />
+            <LanguageToggle />
 
-            <ThemeToggle />
+            {appearance.allowThemeToggle && <ThemeToggle />}
 
             <Link
               href="/admin"
@@ -194,7 +196,7 @@ export function Navbar({ profile }: NavbarProps) {
           onClick={() => setContactOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant/50 p-space-md md:p-space-lg flex flex-col gap-space-md"
+            className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant/50 p-space-md md:p-space-lg flex flex-col gap-space-md glass-panel"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

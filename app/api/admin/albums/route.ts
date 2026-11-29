@@ -16,13 +16,18 @@ function slugifyTitle(input: string): string {
 
 function buildSanityPhotoItem(photo: AlbumPhoto, index: number) {
   const assetRef = photo.image?.asset?._ref || photo.image?.asset?._id;
+  const videoAssetRef =
+    photo.videoAsset?.asset?._ref || photo.videoAsset?.asset?._id;
+  const cleanVideoUrl = photo.videoUrl?.trim() || "";
+  const isVideo = photo.mediaType === "video" || Boolean(cleanVideoUrl) || Boolean(videoAssetRef);
   const focalX = typeof photo.focalX === "number" ? photo.focalX : 50;
   const focalY = typeof photo.focalY === "number" ? photo.focalY : 50;
   return {
     _type: "albumPhoto",
     _key: photo._key || `photo-${index}-${Date.now()}`,
+    mediaType: isVideo ? "video" : "photo",
     caption: typeof photo.caption === "string" ? photo.caption.trim() : "",
-    tag: photo.tag || "Editorial · Hi-Res",
+    tag: photo.tag || (isVideo ? "Editorial · Motion" : "Editorial · Hi-Res"),
     isCover: Boolean(photo.isCover),
     focalX,
     focalY,
@@ -42,6 +47,15 @@ function buildSanityPhotoItem(photo: AlbumPhoto, index: number) {
         }
       : {}),
     externalUrl: photo.imageUrl || undefined,
+    ...(videoAssetRef
+      ? {
+          videoAsset: {
+            _type: "file",
+            asset: { _type: "reference", _ref: videoAssetRef },
+          },
+        }
+      : {}),
+    ...(cleanVideoUrl ? { videoUrl: cleanVideoUrl } : {}),
   };
 }
 
@@ -98,6 +112,15 @@ export async function POST(request: Request) {
           ? "private"
           : "public";
 
+    const cleanPassword =
+      typeof album.accessPassword === "string"
+        ? album.accessPassword.trim()
+        : "";
+    const cleanWatermark =
+      typeof album.watermarkText === "string"
+        ? album.watermarkText.trim()
+        : "";
+
     const sanityFields = {
       title: album.title.trim(),
       slug: { _type: "slug", current: cleanSlug },
@@ -116,6 +139,10 @@ export async function POST(request: Request) {
       visibility,
       isVisible: visibility === "public",
       order: Number(album.order) || 1,
+      allowDownload: Boolean(album.allowDownload),
+      ...(cleanPassword ? { accessPassword: cleanPassword } : {}),
+      protectImages: Boolean(album.protectImages),
+      ...(cleanWatermark ? { watermarkText: cleanWatermark } : {}),
       ...(coverAssetRef
         ? {
             coverImage: {
@@ -248,6 +275,7 @@ export async function PATCH(request: Request) {
         visibility: nextVisibility,
         isVisible: nextIsVisible,
         order: fb.order,
+        allowDownload: Boolean(fb.allowDownload),
         coverImageUrlFallback: fb.coverImageUrl,
         photos: fb.photos.map((p, i) => buildSanityPhotoItem(p, i)),
       });

@@ -12,14 +12,23 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { EditorialImage } from "@/components/EditorialImage";
+import { AmbilightHalo } from "@/components/AmbilightHalo";
 import { useLanguage } from "@/components/LanguageProvider";
+import {
+  buildShortlistItemId,
+  useShortlist,
+} from "@/components/ShortlistProvider";
+import { isVideoMediaItem, parseVideoSource } from "@/lib/videoUtils";
 import type { AlbumPhoto } from "@/lib/types";
 
 interface LightboxProps {
   isOpen: boolean;
   albumTitle: string;
+  albumSlug?: string;
   photos: AlbumPhoto[];
   currentIndex: number;
+  protectImages?: boolean;
+  watermarkText?: string;
   onClose: () => void;
   onChangeIndex: (nextIndex: number) => void;
 }
@@ -27,12 +36,16 @@ interface LightboxProps {
 export function Lightbox({
   isOpen,
   albumTitle,
+  albumSlug,
   photos,
   currentIndex,
+  protectImages = false,
+  watermarkText = "",
   onClose,
   onChangeIndex,
 }: LightboxProps) {
   const { t } = useLanguage();
+  const { isSelected, toggleItem } = useShortlist();
   const [zoomed, setZoomed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -40,6 +53,10 @@ export function Lightbox({
   const total = photos.length;
   const safeIndex = total > 0 ? ((currentIndex % total) + total) % total : 0;
   const activePhoto = photos[safeIndex];
+  const isActiveVideo = isVideoMediaItem(activePhoto);
+  const parsedVideo = isActiveVideo
+    ? parseVideoSource(activePhoto?.videoUrl)
+    : null;
 
   const handleNext = useCallback(() => {
     if (total === 0) return;
@@ -96,26 +113,36 @@ export function Lightbox({
   };
 
   const handleDownloadHiRes = async () => {
-    if (!activePhoto?.imageUrl || downloading) return;
+    const targetUrl =
+      isActiveVideo && parsedVideo?.kind === "direct"
+        ? parsedVideo.url
+        : activePhoto?.imageUrl;
+    if (!targetUrl || downloading) return;
     setDownloading(true);
     try {
-      const res = await fetch(activePhoto.imageUrl);
+      const res = await fetch(targetUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
+      const ext =
+        isActiveVideo && parsedVideo?.kind === "direct"
+          ? parsedVideo.url.toLowerCase().includes(".webm")
+            ? "webm"
+            : "mp4"
+          : "jpg";
       a.download = `${albumTitle
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")}-${String(safeIndex + 1).padStart(
         2,
         "0"
-      )}.jpg`;
+      )}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
     } catch {
-      window.open(activePhoto.imageUrl, "_blank", "noopener,noreferrer");
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
     } finally {
       setDownloading(false);
     }
@@ -183,8 +210,16 @@ export function Lightbox({
             </div>
           </header>
 
-          {/* Contenedor Central con Flechas y Zoom */}
-          <div className="relative flex-1 w-full flex items-center justify-center py-space-xs overflow-hidden">
+          {/* Contenedor Central con Flechas, Aura Ambilight y Zoom */}
+          <div className="relative isolate flex-1 w-full flex items-center justify-center py-space-xs overflow-hidden">
+            {/* Dynamic Ambilight Aura that morphs smoothly as activePhoto changes */}
+            <AmbilightHalo
+              key={`lightbox-ambilight-${activePhoto._key}`}
+              src={activePhoto.imageUrl}
+              intensity="strong"
+              className="inset-8 sm:inset-14 md:inset-20 max-w-5xl max-h-[76vh] m-auto"
+            />
+
             {total > 1 && (
               <button
                 type="button"
@@ -196,24 +231,79 @@ export function Lightbox({
               </button>
             )}
 
-            <motion.div
-              key={activePhoto._key}
-              initial={{ opacity: 0, scale: 0.985 }}
-              animate={{ opacity: 1, scale: zoomed ? 1.65 : 1 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => setZoomed((z) => !z)}
-              className={`relative w-[86vw] h-[74vh] flex items-center justify-center select-none ${
-                zoomed ? "cursor-zoom-out" : "cursor-zoom-in"
-              }`}
-            >
-              <EditorialImage
-                src={activePhoto.imageUrl}
-                alt={activePhoto.caption || albumTitle}
-                fill
-                sizes="90vw"
-                className="object-contain"
-              />
-            </motion.div>
+            {isActiveVideo && parsedVideo ? (
+              <motion.div
+                key={activePhoto._key}
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.25 }}
+                className="relative w-[86vw] h-[74vh] flex items-center justify-center"
+              >
+                {parsedVideo.kind === "direct" ? (
+                  <video
+                    src={parsedVideo.url}
+                    poster={activePhoto.imageUrl || undefined}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="max-w-[86vw] max-h-[74vh] w-auto h-auto object-contain bg-black outline-none"
+                  />
+                ) : (
+                  <div
+                    className={`${
+                      parsedVideo.isVerticalHint
+                        ? "h-[74vh] aspect-[9/16]"
+                        : "w-full max-w-5xl aspect-video max-h-[74vh]"
+                    } bg-black border border-white/15 overflow-hidden`}
+                  >
+                    <iframe
+                      src={parsedVideo.autoplayEmbedUrl || parsedVideo.embedUrl}
+                      title={activePhoto.caption || albumTitle}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  </div>
+                )}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={activePhoto._key}
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: zoomed ? 1.65 : 1 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => setZoomed((z) => !z)}
+                onContextMenu={
+                  protectImages ? (e) => e.preventDefault() : undefined
+                }
+                onDragStart={
+                  protectImages ? (e) => e.preventDefault() : undefined
+                }
+                className={`relative w-[86vw] h-[74vh] flex items-center justify-center select-none ${
+                  zoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                }`}
+              >
+                <EditorialImage
+                  src={activePhoto.imageUrl}
+                  alt={activePhoto.caption || albumTitle}
+                  fill
+                  sizes="90vw"
+                  className={`object-contain ${
+                    protectImages ? "pointer-events-none select-none" : ""
+                  }`}
+                />
+                {protectImages && watermarkText && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none select-none overflow-hidden"
+                  >
+                    <span className="opacity-15 -rotate-12 text-2xl sm:text-4xl font-semibold uppercase tracking-[0.3em] text-white whitespace-nowrap">
+                      © {watermarkText}
+                    </span>
+                  </div>
+                )}
+              </motion.div>
+            )}
 
             {total > 1 && (
               <button
@@ -248,38 +338,79 @@ export function Lightbox({
               )}
             </div>
 
-            <div className="flex items-center gap-space-md">
-              <button
-                type="button"
-                onClick={() => setZoomed((z) => !z)}
-                className="font-label-caps uppercase text-[#a1a1aa] hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {zoomed ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 md:gap-space-md">
+              {albumSlug && !isActiveVideo && Boolean(activePhoto.imageUrl?.trim()) && (() => {
+                const shortlistId = buildShortlistItemId(
+                  albumSlug,
+                  activePhoto._key
+                );
+                const selected = isSelected(shortlistId);
+                return (
                   <>
-                    <ZoomOut className="w-4 h-4" strokeWidth={1.6} />
-                    <span>{t("fitView")}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleItem({
+                          id: shortlistId,
+                          albumTitle,
+                          albumSlug,
+                          photoUrl: activePhoto.imageUrl,
+                          photoIndex: safeIndex + 1,
+                          caption: activePhoto.caption?.trim() || undefined,
+                        })
+                      }
+                      aria-pressed={selected}
+                      className={`font-label-caps uppercase px-3 py-1 border transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-white text-[#0a0a0a] border-white"
+                          : "border-white/35 text-[#f5f5f5] hover:border-white"
+                      }`}
+                    >
+                      {selected ? t("selectedLook") : t("selectLook")}
+                    </button>
+                    <span className="text-[#52525b]">·</span>
                   </>
-                ) : (
-                  <>
-                    <ZoomIn className="w-4 h-4" strokeWidth={1.6} />
-                    <span>Zoom 165%</span>
-                  </>
-                )}
-              </button>
+                );
+              })()}
 
-              <span className="text-[#52525b]">·</span>
+              {!isActiveVideo && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setZoomed((z) => !z)}
+                    className="font-label-caps uppercase text-[#a1a1aa] hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {zoomed ? (
+                      <>
+                        <ZoomOut className="w-4 h-4" strokeWidth={1.6} />
+                        <span>{t("fitView")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <ZoomIn className="w-4 h-4" strokeWidth={1.6} />
+                        <span>Zoom 165%</span>
+                      </>
+                    )}
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleDownloadHiRes}
-                disabled={downloading}
-                className="font-label-caps uppercase text-white hover:text-[#a1a1aa] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Download className="w-4 h-4" strokeWidth={1.6} />
-                <span>
-                  {downloading ? t("preparingFile") : t("downloadPress")}
-                </span>
-              </button>
+                  {!protectImages && <span className="text-[#52525b]">·</span>}
+                </>
+              )}
+
+              {!protectImages &&
+                (!isActiveVideo || parsedVideo?.kind === "direct") && (
+                <button
+                  type="button"
+                  onClick={handleDownloadHiRes}
+                  disabled={downloading}
+                  className="font-label-caps uppercase text-white hover:text-[#a1a1aa] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" strokeWidth={1.6} />
+                  <span>
+                    {downloading ? t("preparingFile") : t("downloadPress")}
+                  </span>
+                </button>
+              )}
             </div>
           </footer>
         </motion.div>

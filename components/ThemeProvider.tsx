@@ -28,12 +28,24 @@ function subscribe(listener: () => void) {
 
 function getClientSnapshot(): ThemeMode {
   if (typeof window === "undefined") return "light";
+  const root = document.documentElement;
+  const defaultMode = root.getAttribute("data-default-mode") || "light";
+  const allowToggle = root.getAttribute("data-allow-theme-toggle") !== "false";
+  const isAdmin = window.location.pathname.startsWith("/admin");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+  if (!allowToggle && !isAdmin) {
+    return defaultMode === "dark" || (defaultMode === "system" && prefersDark)
+      ? "dark"
+      : "light";
+  }
+
   const saved = window.localStorage.getItem(STORAGE_KEY);
   if (saved === "dark" || saved === "light") return saved;
-  if (document.documentElement.classList.contains("dark")) return "dark";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  if (root.classList.contains("dark")) return "dark";
+  if (defaultMode === "dark") return "dark";
+  if (defaultMode === "light") return "light";
+  return prefersDark ? "dark" : "light";
 }
 
 function getServerSnapshot(): ThemeMode {

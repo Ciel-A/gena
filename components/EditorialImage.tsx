@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useLanguage } from "./LanguageProvider";
 
 interface EditorialImageProps {
   src?: string | null;
@@ -24,23 +25,25 @@ export function EditorialImage({
   priority = false,
   sizes = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw",
   className = "",
-  emptyLabel = "Archivo sin fotografía",
+  emptyLabel,
   style,
 }: EditorialImageProps) {
+  const { t } = useLanguage();
+  const resolvedEmptyLabel = emptyLabel ?? t("emptyImageDefault");
   const trimmedSrc = src?.trim() || "";
 
   if (!trimmedSrc) {
     return (
       <div
         role="img"
-        aria-label={alt || emptyLabel}
+        aria-label={alt || resolvedEmptyLabel}
         className={`${
           fill ? "absolute inset-0 w-full h-full" : "w-full min-h-[240px]"
         } bg-surface-container flex flex-col items-center justify-center p-6 text-center select-none`}
       >
         <div className="w-8 h-px bg-outline-variant mb-2.5" />
         <span className="font-label-sm uppercase tracking-[0.2em] text-on-surface-variant">
-          {emptyLabel}
+          {resolvedEmptyLabel}
         </span>
       </div>
     );

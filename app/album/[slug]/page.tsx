@@ -1,10 +1,18 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { getServerSession } from "next-auth";
 import type { Metadata } from "next";
+import { authOptions, isEmailAllowed } from "@/lib/auth";
+import {
+  fetchAlbumStoredPassword,
+  getAlbumUnlockCookieName,
+  verifyAlbumUnlockToken,
+} from "@/lib/albumAuth";
 import { formatCategoryLabel, siteConfig } from "@/lib/siteConfig";
 import { getAlbumBySlug, getProfileData } from "@/sanity/lib/data";
 import { AlbumDetailClient } from "@/components/AlbumDetailClient";
+import { AlbumPasswordGate } from "@/components/AlbumPasswordGate";
 
-export const revalidate = 60;
 export const dynamicParams = true;
 
 interface AlbumPageProps {
@@ -26,15 +34,18 @@ export async function generateMetadata({
   const brand = profile.name.trim() || siteConfig.brandName;
   const fullTitle = `${album.title} — ${brand}`;
   const categoryText = formatCategoryLabel(album.category);
-  const description =
-    album.description.trim() ||
-    `${categoryText}${album.year ? ` (${album.year})` : ""} · ${album.photos.length} fotografías en ${brand}.`;
-  const coverImage =
-    album.coverImageUrl ||
-    album.photos.find((p) => p.isCover)?.imageUrl ||
-    album.photos[0]?.imageUrl ||
-    profile.heroImageUrl ||
-    "";
+  const description = album.hasPassword
+    ? `${categoryText} · Serie con acceso privado en ${brand}.`
+    : album.description.trim() ||
+      `${categoryText}${album.year ? ` (${album.year})` : ""} · ${album.photos.length} fotografías en ${brand}.`;
+  // Avoid leaking embargoed cover images on password-protected albums
+  const coverImage = album.hasPassword
+    ? profile.heroImageUrl || profile.polaroidImageUrl || ""
+    : album.coverImageUrl ||
+      album.photos.find((p) => p.isCover)?.imageUrl ||
+      album.photos[0]?.imageUrl ||
+      profile.heroImageUrl ||
+      "";
 
   return {
     title: album.title,
@@ -74,6 +85,34 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
 
   if (!album) {
     notFound();
+  }
+
+  // Enforce server-side password gate: never send protected photos to unauthenticated visitors
+  if (album.hasPassword) {
+    const [cookieStore, session, storedPassword] = await Promise.all([
+      cookies(),
+      getServerSession(authOptions),
+      fetchAlbumStoredPassword(album.slug),
+    ]);
+
+    const isAdmin = isEmailAllowed(session?.user?.email);
+    const cookieToken = cookieStore.get(
+      getAlbumUnlockCookieName(album.slug)
+    )?.value;
+    const hasValidCookie =
+      storedPassword !== null &&
+      verifyAlbumUnlockToken(album.slug, storedPassword, cookieToken);
+
+    if (!isAdmin && storedPassword && !hasValidCookie) {
+      return (
+        <AlbumPasswordGate
+          slug={album.slug}
+          title={album.title}
+          category={album.category}
+          year={album.year}
+        />
+      );
+    }
   }
 
   return (

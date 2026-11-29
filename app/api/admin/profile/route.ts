@@ -37,6 +37,56 @@ export async function PUT(request: Request) {
     const polaroidFocalY =
       typeof profile.polaroidFocalY === "number" ? profile.polaroidFocalY : 30;
 
+    const cleanWalkVideoUrl = profile.walkVideoUrl?.trim() || "";
+    const walkVideoAssetRef =
+      cleanWalkVideoUrl
+        ? profile.walkVideoAsset?.asset?._ref ||
+          profile.walkVideoAsset?.asset?._id
+        : undefined;
+    const walkVideoLabel = profile.walkVideoLabel?.trim() || "";
+    const currentCity = profile.currentCity?.trim() || "";
+    const availabilityStatus =
+      profile.availabilityStatus === "on_set" ||
+      profile.availabilityStatus === "closed"
+        ? profile.availabilityStatus
+        : "available";
+    const upcomingLocation = profile.upcomingLocation?.trim() || "";
+    const upcomingDates = profile.upcomingDates?.trim() || "";
+    const customLinks = Array.isArray(profile.customLinks)
+      ? profile.customLinks
+          .filter(
+            (l) =>
+              l &&
+              typeof l.label === "string" &&
+              typeof l.url === "string" &&
+              l.label.trim() &&
+              l.url.trim()
+          )
+          .slice(0, 3)
+          .map((l, idx) => {
+            const rawUrl = l.url.trim();
+            const normalizedUrl = /^https?:\/\//i.test(rawUrl)
+              ? rawUrl
+              : `https://${rawUrl}`;
+            return {
+              _key: l._key || `bio-link-${idx}-${Date.now()}`,
+              label: l.label.trim(),
+              url: normalizedUrl,
+            };
+          })
+      : [];
+    const busyDates = Array.isArray(profile.busyDates)
+      ? Array.from(
+          new Set(
+            profile.busyDates.filter(
+              (d): d is string =>
+                typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.trim())
+            )
+          )
+        ).sort()
+      : [];
+    const showAvailabilityCalendar = Boolean(profile.showAvailabilityCalendar);
+
     const doc = {
       _id: "profile",
       _type: "profile",
@@ -113,6 +163,23 @@ export async function PUT(request: Request) {
             .filter((u): u is string => typeof u === "string" && Boolean(u.trim()))
             .slice(0, 4)
         : [],
+      ...(walkVideoAssetRef
+        ? {
+            walkVideoFile: {
+              _type: "file",
+              asset: { _type: "reference", _ref: walkVideoAssetRef },
+            },
+          }
+        : {}),
+      ...(cleanWalkVideoUrl ? { walkVideoUrl: cleanWalkVideoUrl } : {}),
+      ...(walkVideoLabel ? { walkVideoLabel } : {}),
+      currentCity,
+      availabilityStatus,
+      upcomingLocation,
+      upcomingDates,
+      customLinks,
+      busyDates,
+      showAvailabilityCalendar,
     };
 
     await writeClient.createOrReplace(doc);
@@ -120,6 +187,7 @@ export async function PUT(request: Request) {
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/medidas");
+    revalidatePath("/links");
     revalidatePath("/admin");
 
     return NextResponse.json({ ok: true });

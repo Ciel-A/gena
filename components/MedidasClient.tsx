@@ -16,9 +16,13 @@ import { Magnet } from "./reactbits/Magnet";
 import { FadeContent } from "./reactbits/FadeContent";
 import { EditorialImage } from "./EditorialImage";
 import { QrCodeSvg } from "./QrCodeSvg";
+import { AvailabilityRadarPill } from "./AvailabilityRadarPill";
+import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { useLanguage } from "./LanguageProvider";
 import { siteConfig } from "@/lib/siteConfig";
+import { translateSpecialties } from "@/lib/i18n";
 import { formatMeasurement, type MeasurementKind } from "@/lib/measurements";
+import { isVideoMediaItem, parseVideoSource } from "@/lib/videoUtils";
 import { trackEvent } from "@/lib/track";
 import type { AlbumData, ProfileData } from "@/lib/types";
 
@@ -34,7 +38,11 @@ export function MedidasClient({
   const searchParams = useSearchParams();
   const { t, lang } = useLanguage();
   const [copiedBookLink, setCopiedBookLink] = useState(false);
+  const [walkOrientation, setWalkOrientation] = useState<
+    "vertical" | "landscape"
+  >("vertical");
   const publicPortfolioUrl = siteConfig.siteUrl;
+  const parsedWalkVideo = parseVideoSource(profile.walkVideoUrl);
 
   const shouldAutoPrint = searchParams.get("print") === "1";
 
@@ -56,10 +64,11 @@ export function MedidasClient({
   const displayBio = profile.bio.trim() || t("defaultBio");
   const displayLocation =
     profile.bookingLocation.trim() || t("defaultBookingLocation");
-  const displaySpecialties =
+  const rawSpecialties =
     profile.specialties.length > 0
       ? profile.specialties
       : siteConfig.defaultSpecialties;
+  const displaySpecialties = translateSpecialties(rawSpecialties, lang);
 
   const email = profile.contact.email.trim();
   const whatsappClean = profile.contact.whatsapp.replace(/[^\d]/g, "");
@@ -125,7 +134,9 @@ export function MedidasClient({
     for (const alb of featuredAlbums) {
       pushUnique(alb.coverImageUrl);
       for (const p of alb.photos) {
-        pushUnique(p.imageUrl);
+        if (!isVideoMediaItem(p)) {
+          pushUnique(p.imageUrl);
+        }
       }
     }
 
@@ -148,6 +159,16 @@ export function MedidasClient({
 
   return (
     <>
+      {/* Discreet Top Travel & Availability Radar Strip (hidden if currentCity is empty) */}
+      {Boolean(profile.currentCity?.trim()) && (
+        <div className="no-print w-full bg-surface-container-low/75 border-b border-outline-variant/25 px-margin-mobile md:px-margin py-2.5 flex items-center justify-center sm:justify-start">
+          <AvailabilityRadarPill
+            profile={profile}
+            className="bg-transparent border-0 px-0 py-0"
+          />
+        </div>
+      )}
+
       {/* ====================================================================
           WEB VIEW: Exact Stitch Split-Screen (45% Sticky Polaroid / 55% Specs)
          ==================================================================== */}
@@ -196,9 +217,13 @@ export function MedidasClient({
               {isProfileUnconfigured && (
                 <Link
                   href="/admin"
-                  className="inline-flex items-center gap-1 font-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface border-b border-outline-variant pb-0.5"
+                  className="inline-flex items-center gap-1.5 font-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface border-b border-outline-variant pb-0.5"
                 >
-                  <span>{t("completeProfile")}</span>
+                  <span>
+                    {featuredAlbums.length === 0
+                      ? t("readyToConfigureTitle")
+                      : t("completeProfile")}
+                  </span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
               )}
@@ -266,6 +291,89 @@ export function MedidasClient({
                         </span>
                       </div>
                     ))}
+                  </div>
+                </div>
+              </FadeContent>
+            )}
+
+            {/* Optional Mini Availability Calendar (Current + Next Month) */}
+            {profile.showAvailabilityCalendar && (
+              <FadeContent delay={0.11}>
+                <AvailabilityCalendar
+                  mode="public"
+                  busyDates={profile.busyDates || []}
+                  whatsappClean={whatsappClean}
+                  email={email}
+                  brandName={displayName}
+                />
+              </FadeContent>
+            )}
+
+            {/* Optional Editorial Walk Video / Presentation Block */}
+            {parsedWalkVideo && (
+              <FadeContent delay={0.12}>
+                <div className="flex flex-col pt-2">
+                  <div className="flex items-center justify-between gap-2 mb-space-sm">
+                    <div>
+                      <span className="font-label-sm uppercase tracking-[0.22em] text-secondary block">
+                        {t("walkVideoKicker")}
+                      </span>
+                      <h2 className="font-headline-md uppercase text-on-surface mt-0.5">
+                        {profile.walkVideoLabel?.trim() ||
+                          t("walkVideoDefaultTitle")}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="bg-surface-container-lowest border border-outline-variant/30 p-2 sm:p-3 w-fit max-w-full">
+                    {parsedWalkVideo.kind === "direct" ? (
+                      <div
+                        className={`bg-black overflow-hidden ${
+                          walkOrientation === "vertical"
+                            ? "w-[280px] sm:w-[320px] aspect-[9/16]"
+                            : "w-full max-w-2xl aspect-video"
+                        }`}
+                      >
+                        <video
+                          src={parsedWalkVideo.url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (
+                              v.videoWidth &&
+                              v.videoHeight &&
+                              v.videoWidth > v.videoHeight
+                            ) {
+                              setWalkOrientation("landscape");
+                            } else {
+                              setWalkOrientation("vertical");
+                            }
+                          }}
+                          className="w-full h-full object-contain bg-black outline-none"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        className={`bg-black overflow-hidden ${
+                          parsedWalkVideo.isVerticalHint
+                            ? "w-[280px] sm:w-[320px] aspect-[9/16]"
+                            : "w-[82vw] sm:w-[560px] max-w-full aspect-video"
+                        }`}
+                      >
+                        <iframe
+                          src={parsedWalkVideo.embedUrl}
+                          title={
+                            profile.walkVideoLabel?.trim() ||
+                            t("walkVideoDefaultTitle")
+                          }
+                          allow="fullscreen; picture-in-picture"
+                          allowFullScreen
+                          className="w-full h-full border-0"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               </FadeContent>
@@ -376,7 +484,7 @@ export function MedidasClient({
               alt={`${displayName} — Comp Card 01`}
               fill
               priority
-              emptyLabel="Fotografía Principal 01"
+              emptyLabel={t("compCardMainPhoto")}
               className="object-cover object-top"
             />
           </div>
@@ -389,7 +497,7 @@ export function MedidasClient({
                 alt={`${displayName} — Comp Card 02`}
                 fill
                 priority
-                emptyLabel="Toma Editorial 02"
+                emptyLabel={t("compCardShot", { n: "02" })}
                 className="object-cover object-center"
               />
             </div>
@@ -400,7 +508,7 @@ export function MedidasClient({
                   alt={`${displayName} — Comp Card 03`}
                   fill
                   priority
-                  emptyLabel="Toma Editorial 03"
+                  emptyLabel={t("compCardShot", { n: "03" })}
                   className="object-cover object-center"
                 />
               </div>
@@ -410,7 +518,7 @@ export function MedidasClient({
                   alt={`${displayName} — Comp Card 04`}
                   fill
                   priority
-                  emptyLabel="Toma Editorial 04"
+                  emptyLabel={t("compCardShot", { n: "04" })}
                   className="object-cover object-center"
                 />
               </div>

@@ -6,12 +6,19 @@ import type {
 } from "@/lib/types";
 import { getSanityReadClient } from "./client";
 import { urlForImage } from "./image";
+import { parseVideoSource } from "@/lib/videoUtils";
 import {
   ALBUM_BY_SLUG_QUERY,
   ALL_ALBUMS_ADMIN_QUERY,
   PROFILE_QUERY,
   PUBLIC_ALBUMS_QUERY,
+  SITE_APPEARANCE_QUERY,
 } from "./queries";
+import {
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+  type SiteAppearance,
+} from "@/lib/themePresets";
 
 export const EMPTY_PROFILE: ProfileData = {
   _id: "profile",
@@ -48,6 +55,15 @@ export const EMPTY_PROFILE: ProfileData = {
     instagram: "",
   },
   compCardPhotos: [],
+  walkVideoUrl: "",
+  walkVideoLabel: "",
+  currentCity: "",
+  availabilityStatus: "available",
+  upcomingLocation: "",
+  upcomingDates: "",
+  customLinks: [],
+  busyDates: [],
+  showAvailabilityCalendar: false,
 };
 
 function resolveVisibility(
@@ -93,12 +109,24 @@ function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
         : typeof p.image?.hotspot?.y === "number"
           ? Math.round(p.image.hotspot.y * 100)
           : 50;
+
+    const resolvedVideoUrl =
+      p.videoUrl?.trim() || p.videoAsset?.asset?.url?.trim() || "";
+    const isVideo = p.mediaType === "video" || Boolean(resolvedVideoUrl);
+    const parsedVideo = isVideo ? parseVideoSource(resolvedVideoUrl) : null;
+    const rawImgUrl = p.imageUrl || urlForImage(p.image) || "";
+    const resolvedImageUrl =
+      rawImgUrl || parsedVideo?.thumbnailUrl || "";
+
     return {
       _key: p._key || `photo-${pIdx}`,
-      imageUrl: p.imageUrl || urlForImage(p.image) || "",
+      mediaType: isVideo ? "video" : "photo",
+      imageUrl: resolvedImageUrl,
       image: p.image,
+      videoUrl: resolvedVideoUrl || undefined,
+      videoAsset: p.videoAsset,
       caption: typeof p.caption === "string" ? p.caption : "",
-      tag: p.tag || "Editorial · Hi-Res",
+      tag: p.tag || (isVideo ? "Editorial · Motion" : "Editorial · Hi-Res"),
       isCover: Boolean(p.isCover),
       focalX: hotspotX,
       focalY: hotspotY,
@@ -107,8 +135,15 @@ function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
     };
   });
 
-  const coverFromPhotos =
-    photos.find((p) => p.isCover)?.imageUrl || photos[0]?.imageUrl || "";
+  const selectedCover = photos.find((p) => p.isCover) || photos[0];
+  const firstWithImage = photos.find((p) => Boolean(p.imageUrl))?.imageUrl || "";
+  const coverFromPhotos = selectedCover?.imageUrl || firstWithImage;
+  const parsedCoverVideo =
+    selectedCover?.mediaType === "video"
+      ? parseVideoSource(selectedCover.videoUrl)
+      : null;
+  const coverVideoUrl =
+    parsedCoverVideo?.kind === "direct" ? parsedCoverVideo.url : undefined;
   const visibility = resolveVisibility(raw.visibility, raw.isVisible);
 
   return {
@@ -132,8 +167,23 @@ function normalizeAlbum(raw: Partial<AlbumData>, idx = 0): AlbumData {
     isVisible: visibility === "public",
     order: raw.order ?? idx + 1,
     views: typeof raw.views === "number" ? raw.views : 0,
+    allowDownload: Boolean(raw.allowDownload),
+    accessPassword:
+      typeof raw.accessPassword === "string" ? raw.accessPassword : "",
+    hasPassword: Boolean(
+      raw.hasPassword ||
+        (typeof raw.accessPassword === "string" && raw.accessPassword.trim())
+    ),
+    protectImages: Boolean(raw.protectImages),
+    watermarkText:
+      typeof raw.watermarkText === "string" ? raw.watermarkText : "",
     coverImageUrl:
-      raw.coverImageUrl || urlForImage(raw.coverImage) || coverFromPhotos || "",
+      selectedCover?.imageUrl ||
+      raw.coverImageUrl ||
+      urlForImage(raw.coverImage) ||
+      coverFromPhotos ||
+      "",
+    coverVideoUrl,
     coverImage: raw.coverImage,
     photos,
   };
@@ -204,6 +254,44 @@ function normalizeProfile(raw?: Partial<ProfileData> | null): ProfileData {
     compCardPhotos: Array.isArray(raw.compCardPhotos)
       ? raw.compCardPhotos.filter((u): u is string => typeof u === "string" && Boolean(u.trim())).slice(0, 4)
       : [],
+    walkVideoUrl:
+      raw.walkVideoUrl?.trim() || raw.walkVideoAsset?.asset?.url?.trim() || "",
+    walkVideoAsset: raw.walkVideoAsset,
+    walkVideoLabel: raw.walkVideoLabel?.trim() || "",
+    currentCity: raw.currentCity?.trim() || "",
+    availabilityStatus:
+      raw.availabilityStatus === "on_set" || raw.availabilityStatus === "closed"
+        ? raw.availabilityStatus
+        : "available",
+    upcomingLocation: raw.upcomingLocation?.trim() || "",
+    upcomingDates: raw.upcomingDates?.trim() || "",
+    customLinks: Array.isArray(raw.customLinks)
+      ? raw.customLinks
+          .filter(
+            (item) =>
+              item &&
+              typeof item.label === "string" &&
+              typeof item.url === "string" &&
+              (item.label.trim() || item.url.trim())
+          )
+          .slice(0, 3)
+          .map((item, i) => ({
+            _key: item._key || `link-${i}`,
+            label: item.label.trim(),
+            url: item.url.trim(),
+          }))
+      : [],
+    busyDates: Array.isArray(raw.busyDates)
+      ? Array.from(
+          new Set(
+            raw.busyDates.filter(
+              (d): d is string =>
+                typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.trim())
+            )
+          )
+        ).sort()
+      : [],
+    showAvailabilityCalendar: Boolean(raw.showAvailabilityCalendar),
   };
 }
 
@@ -339,4 +427,23 @@ export async function getAlbumBySlug(slug: string): Promise<{
     index: 0,
     total: albums.length,
   };
+}
+
+export async function getSiteAppearance(
+  noStore = false
+): Promise<SiteAppearance> {
+  const client = getSanityReadClient(!noStore);
+  if (!client) {
+    return DEFAULT_APPEARANCE;
+  }
+  try {
+    const raw = await client.fetch<Partial<SiteAppearance> | null>(
+      SITE_APPEARANCE_QUERY,
+      {},
+      noStore ? { cache: "no-store" } : { next: { revalidate: 60 } }
+    );
+    return normalizeAppearance(raw);
+  } catch {
+    return DEFAULT_APPEARANCE;
+  }
 }

@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth";
-import { getSanityReadClient } from "@/sanity/lib/client";
+import { getSanityReadClient, getSanityWriteClient } from "@/sanity/lib/client";
 
 /**
- * Configurable maximum Sanity asset storage quota in GB.
- * Adjust this constant if the project upgrades its Sanity plan.
+ * Default Sanity asset storage quota in GB (official SI decimal units).
+ * Override via SANITY_STORAGE_LIMIT_GB in environment variables if needed.
  */
-export const SANITY_STORAGE_LIMIT_GB = 10;
+export const DEFAULT_SANITY_STORAGE_LIMIT_GB = 100;
+
+const SI_MB = 1_000_000;
+const SI_GB = 1_000_000_000;
+
+function resolveStorageLimitGb(): number {
+  const envVal = Number(process.env.SANITY_STORAGE_LIMIT_GB);
+  return Number.isFinite(envVal) && envVal > 0
+    ? envVal
+    : DEFAULT_SANITY_STORAGE_LIMIT_GB;
+}
 
 interface RawAssetMeta {
   _type: "sanity.imageAsset" | "sanity.fileAsset";
@@ -20,15 +30,22 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const limitBytes = SANITY_STORAGE_LIMIT_GB * 1024 * 1024 * 1024;
-  const client = getSanityReadClient(false);
+  const limitGB = resolveStorageLimitGb();
+  const limitBytes = limitGB * SI_GB;
+
+  let client = null;
+  try {
+    client = getSanityWriteClient();
+  } catch {
+    client = getSanityReadClient(false);
+  }
 
   if (!client) {
     return NextResponse.json({
       usedBytes: 0,
       usedMB: 0,
       usedGB: 0,
-      limitGB: SANITY_STORAGE_LIMIT_GB,
+      limitGB,
       limitBytes,
       percentage: 0,
       photosCount: 0,
@@ -60,8 +77,8 @@ export async function GET() {
       }
     }
 
-    const usedMB = Number((usedBytes / (1024 * 1024)).toFixed(2));
-    const usedGB = Number((usedBytes / (1024 * 1024 * 1024)).toFixed(3));
+    const usedMB = Number((usedBytes / SI_MB).toFixed(2));
+    const usedGB = Number((usedBytes / SI_GB).toFixed(3));
     const percentage = Number(
       Math.min(100, (usedBytes / limitBytes) * 100).toFixed(2)
     );
@@ -70,7 +87,7 @@ export async function GET() {
       usedBytes,
       usedMB,
       usedGB,
-      limitGB: SANITY_STORAGE_LIMIT_GB,
+      limitGB,
       limitBytes,
       percentage,
       photosCount,

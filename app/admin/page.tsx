@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import {
   authOptions,
+  isDeveloperEmail,
   isEmailAllowed,
   isGoogleOAuthConfigured,
 } from "@/lib/auth";
 import { isSanityWriteConfigured } from "@/sanity/env";
-import { getAllAlbumsForAdmin, getProfileData } from "@/sanity/lib/data";
+import {
+  getAllAlbumsForAdmin,
+  getProfileData,
+  getSiteAppearance,
+} from "@/sanity/lib/data";
 import {
   AdminRestrictedView,
   AdminSignInView,
@@ -32,16 +37,19 @@ export default async function AdminPage() {
     return <AdminRestrictedView email={email} />;
   }
 
-  const [{ albums }, { profile }] = await Promise.all([
+  const [{ albums }, { profile }, appearance] = await Promise.all([
     getAllAlbumsForAdmin(),
     getProfileData(),
+    getSiteAppearance(true),
   ]);
 
   return (
     <AdminDashboardClient
       initialAlbums={albums}
       initialProfile={profile}
+      initialAppearance={appearance}
       userEmail={email}
+      isDeveloper={isDeveloperEmail(email)}
       sanityWriteReady={isSanityWriteConfigured()}
     />
   );

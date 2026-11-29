@@ -7,9 +7,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Download,
+  Film,
   Info,
+  Loader2,
   Maximize2,
+  Play,
   Share2,
+  Volume2,
   X,
   ZoomIn,
 } from "lucide-react";
@@ -19,8 +24,11 @@ import { FadeContent } from "./reactbits/FadeContent";
 import { EditorialImage } from "./EditorialImage";
 import { Lightbox } from "./Lightbox";
 import { useLanguage } from "./LanguageProvider";
+import { buildShortlistItemId, useShortlist } from "./ShortlistProvider";
 import { formatCategoryLabel, siteConfig } from "@/lib/siteConfig";
 import { translateCategory } from "@/lib/i18n";
+import { downloadAlbumSetZip } from "@/lib/downloadSet";
+import { isVideoMediaItem, parseVideoSource } from "@/lib/videoUtils";
 import { trackEvent } from "@/lib/track";
 import type { AlbumData, AlbumPhoto, ProfileData } from "@/lib/types";
 
@@ -56,8 +64,10 @@ export function AlbumDetailClient({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "detail">("grid");
+  const [downloadPct, setDownloadPct] = useState<number | null>(null);
 
   const { t, lang } = useLanguage();
+  const { isSelected, toggleItem } = useShortlist();
   const categoryLabel = translateCategory(
     album.category,
     lang,
@@ -65,6 +75,9 @@ export function AlbumDetailClient({
   );
   const displayName = profile.name.trim() || siteConfig.brandName;
   const email = profile.contact.email.trim();
+  const isProtected = Boolean(album.protectImages);
+  const resolvedWatermark =
+    album.watermarkText?.trim() || displayName;
 
   // One view per album per browser session (works for public & unlisted albums)
   useEffect(() => {
@@ -90,6 +103,165 @@ export function AlbumDetailClient({
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2400);
     }
+  };
+
+  const handleDownloadSet = async () => {
+    if (album.photos.length === 0 || downloadPct !== null) return;
+    setDownloadPct(0);
+    try {
+      await downloadAlbumSetZip(album.slug, album.photos, (pct) => {
+        setDownloadPct(pct);
+      });
+    } finally {
+      setTimeout(() => setDownloadPct(null), 500);
+    }
+  };
+
+  const renderShortlistToggle = (photo: AlbumPhoto, itemIndex: number) => {
+    if (isVideoMediaItem(photo) || !photo.imageUrl?.trim()) return null;
+    const shortlistId = buildShortlistItemId(album.slug, photo._key);
+    const active = isSelected(shortlistId);
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleItem({
+            id: shortlistId,
+            albumTitle: album.title,
+            albumSlug: album.slug,
+            photoUrl: photo.imageUrl,
+            photoIndex: itemIndex + 1,
+            caption: photo.caption?.trim() || undefined,
+          });
+        }}
+        aria-pressed={active}
+        className={`font-label-sm uppercase tracking-wider px-2.5 py-1 border transition-colors shrink-0 cursor-pointer ${
+          active
+            ? "bg-primary text-on-primary border-primary"
+            : "bg-surface text-on-surface-variant hover:text-on-surface border-outline-variant/50 hover:border-on-surface"
+        }`}
+      >
+        {active ? t("selectedLook") : t("selectLook")}
+      </button>
+    );
+  };
+
+  const renderAlbumMediaVisual = (
+    photo: AlbumPhoto,
+    itemIndex: number,
+    sizes: string,
+    showCoverBadge: boolean
+  ) => {
+    const isVid = isVideoMediaItem(photo);
+    const parsedVid = isVid ? parseVideoSource(photo.videoUrl) : null;
+
+    return (
+      <>
+        {showCoverBadge && photo.isCover && (
+          <div className="absolute top-3 left-3 z-10 bg-primary text-on-primary font-label-sm px-2 py-1 uppercase tracking-widest">
+            {t("coverSelection")}
+          </div>
+        )}
+
+        {isVid && parsedVid?.kind === "direct" ? (
+          <>
+            <video
+              src={parsedVid.url}
+              poster={photo.imageUrl || undefined}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+            />
+            <div className="absolute bottom-3 right-3 z-10 bg-black/75 text-white backdrop-blur-xs px-2.5 py-1 font-label-sm uppercase tracking-widest inline-flex items-center gap-1.5">
+              <Volume2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+              <span>{t("videoBadge")}</span>
+            </div>
+            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+              <span className="px-3.5 py-2 bg-surface/90 text-on-surface font-label-sm uppercase tracking-widest inline-flex items-center gap-1.5 backdrop-blur-sm">
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>{t("playWithSound")}</span>
+              </span>
+            </div>
+          </>
+        ) : isVid ? (
+          <>
+            {photo.imageUrl ? (
+              <EditorialImage
+                src={photo.imageUrl}
+                alt={
+                  photo.caption
+                    ? `${album.title} — ${photo.caption}`
+                    : `${album.title} — ${itemIndex + 1}`
+                }
+                fill
+                sizes={sizes}
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-[#111111] text-white flex flex-col items-center justify-center p-6 text-center gap-2">
+                <Film className="w-7 h-7 opacity-75" strokeWidth={1.5} />
+                <span className="font-label-sm uppercase tracking-[0.22em] text-white/80">
+                  {parsedVid?.kind === "vimeo" ? "Vimeo Reel" : "Video Reel"}
+                </span>
+              </div>
+            )}
+            <div className="absolute bottom-3 right-3 z-10 bg-black/75 text-white backdrop-blur-xs px-2.5 py-1 font-label-sm uppercase tracking-widest inline-flex items-center gap-1.5">
+              <Film className="w-3.5 h-3.5" strokeWidth={1.7} />
+              <span>
+                {parsedVid?.kind === "vimeo"
+                  ? "Vimeo"
+                  : parsedVid?.kind === "youtube"
+                    ? "YouTube"
+                    : t("videoBadge")}
+              </span>
+            </div>
+            <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors duration-300 flex items-center justify-center">
+              <span className="w-12 h-12 bg-surface/95 text-on-surface rounded-full flex items-center justify-center backdrop-blur-sm transition-transform duration-300 group-hover:scale-105">
+                <Play className="w-4 h-4 fill-current ml-0.5" />
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <EditorialImage
+              src={photo.imageUrl}
+              alt={
+                photo.caption
+                  ? `${album.title} — ${photo.caption}`
+                  : `${album.title} — ${itemIndex + 1}`
+              }
+              fill
+              sizes={sizes}
+              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02] ${
+                isProtected ? "select-none pointer-events-none" : ""
+              }`}
+              style={{
+                objectPosition: `${photo.focalX ?? 50}% ${photo.focalY ?? 50}%`,
+              }}
+            />
+            {isProtected && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none select-none overflow-hidden"
+              >
+                <span className="opacity-15 -rotate-12 font-headline-md uppercase tracking-[0.28em] text-white drop-shadow-xs whitespace-nowrap px-4">
+                  © {resolvedWatermark}
+                </span>
+              </div>
+            )}
+            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+              <span className="w-10 h-10 bg-surface/90 text-on-surface rounded-full flex items-center justify-center backdrop-blur-sm">
+                <ZoomIn className="w-4 h-4" strokeWidth={1.7} />
+              </span>
+            </div>
+          </>
+        )}
+      </>
+    );
   };
 
   // Distribute photos across 3 Masonry columns while keeping original global index
@@ -186,16 +358,44 @@ export function AlbumDetailClient({
 
               <div className="flex flex-wrap items-center gap-space-md mt-space-md">
                 {album.photos.length > 0 && (
-                  <Magnet strength={0.25}>
-                    <button
-                      type="button"
-                      onClick={handleOpenGalleryMode}
-                      className="bg-primary text-on-primary font-label-caps uppercase px-space-md py-3.5 hover:bg-secondary hover:text-on-secondary transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <Maximize2 className="w-4 h-4" strokeWidth={1.6} />
-                      <span>{t("openGallery")}</span>
-                    </button>
-                  </Magnet>
+                  <>
+                    <Magnet strength={0.25}>
+                      <button
+                        type="button"
+                        onClick={handleOpenGalleryMode}
+                        className="bg-primary text-on-primary font-label-caps uppercase px-space-md py-3.5 hover:bg-secondary hover:text-on-secondary transition-colors flex items-center gap-2 cursor-pointer"
+                      >
+                        <Maximize2 className="w-4 h-4" strokeWidth={1.6} />
+                        <span>{t("openGallery")}</span>
+                      </button>
+                    </Magnet>
+
+                    {album.allowDownload && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadSet()}
+                        disabled={downloadPct !== null}
+                        className="relative overflow-hidden bg-surface text-on-surface border border-outline-variant/60 hover:border-on-surface font-label-caps uppercase px-space-md py-3.5 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-75"
+                      >
+                        {downloadPct !== null ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Download className="w-4 h-4" strokeWidth={1.6} />
+                        )}
+                        <span>
+                          {downloadPct !== null
+                            ? t("downloadingSetPct", { pct: downloadPct })
+                            : t("downloadSetZip")}
+                        </span>
+                        {downloadPct !== null && (
+                          <span
+                            style={{ width: `${downloadPct}%` }}
+                            className="absolute bottom-0 left-0 h-0.5 bg-primary transition-all duration-200"
+                          />
+                        )}
+                      </button>
+                    )}
+                  </>
                 )}
 
                 <Link
@@ -325,30 +525,37 @@ export function AlbumDetailClient({
                 <FadeContent key={photo._key}>
                   <article
                     onClick={() => handleOpenPhoto(idx)}
-                    className="group relative cursor-pointer bg-surface-container-low border border-outline-variant/25"
+                    onContextMenu={
+                      isProtected ? (e) => e.preventDefault() : undefined
+                    }
+                    onDragStart={
+                      isProtected ? (e) => e.preventDefault() : undefined
+                    }
+                    className={`group relative cursor-pointer bg-surface-container-low border border-outline-variant/25 editorial-card-radius overflow-hidden ${
+                      isProtected ? "select-none" : ""
+                    }`}
                   >
                     <div
                       className={`relative overflow-hidden w-full bg-surface-container ${aspectClass}`}
                     >
-                      <EditorialImage
-                        src={photo.imageUrl}
-                        alt={photo.caption || `${album.title} ${idx + 1}`}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 896px"
-                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]"
-                        style={{
-                          objectPosition: `${photo.focalX ?? 50}% ${photo.focalY ?? 50}%`,
-                        }}
-                      />
+                      {renderAlbumMediaVisual(
+                        photo,
+                        idx,
+                        "(max-width: 1024px) 100vw, 896px",
+                        false
+                      )}
                     </div>
-                    <div className="p-3 flex items-center justify-between">
-                      <span className="font-label-caps uppercase text-on-surface">
+                    <div className="p-3 flex items-center justify-between gap-2">
+                      <span className="font-label-caps uppercase text-on-surface truncate">
                         [{String(idx + 1).padStart(2, "0")}]
                         {photo.caption?.trim() ? ` ${photo.caption.trim()}` : ""}
                       </span>
-                      <span className="font-label-sm uppercase text-on-surface-variant">
-                        {photo.tag}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-label-sm uppercase text-on-surface-variant hidden sm:inline">
+                          {photo.tag}
+                        </span>
+                        {renderShortlistToggle(photo, idx)}
+                      </div>
                     </div>
                   </article>
                 </FadeContent>
@@ -376,37 +583,25 @@ export function AlbumDetailClient({
                     >
                       <article
                         onClick={() => handleOpenPhoto(originalIndex)}
-                        className="group relative cursor-pointer bg-surface-container-low border border-outline-variant/25"
+                        onContextMenu={
+                          isProtected ? (e) => e.preventDefault() : undefined
+                        }
+                        onDragStart={
+                          isProtected ? (e) => e.preventDefault() : undefined
+                        }
+                        className={`group relative cursor-pointer bg-surface-container-low border border-outline-variant/25 editorial-card-radius overflow-hidden ${
+                          isProtected ? "select-none" : ""
+                        }`}
                       >
                         <div
                           className={`relative overflow-hidden w-full bg-surface-container ${aspectClass}`}
                         >
-                          {photo.isCover && (
-                            <div className="absolute top-3 left-3 z-10 bg-primary text-on-primary font-label-sm px-2 py-1 uppercase tracking-widest">
-                              {t("coverSelection")}
-                            </div>
+                          {renderAlbumMediaVisual(
+                            photo,
+                            originalIndex,
+                            "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw",
+                            true
                           )}
-
-                          <EditorialImage
-                            src={photo.imageUrl}
-                            alt={
-                              photo.caption
-                                ? `${album.title} — ${photo.caption}`
-                                : `${album.title} — ${originalIndex + 1}`
-                            }
-                            fill
-                            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-                            style={{
-                              objectPosition: `${photo.focalX ?? 50}% ${photo.focalY ?? 50}%`,
-                            }}
-                          />
-
-                          <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                            <span className="w-10 h-10 bg-surface/90 text-on-surface rounded-full flex items-center justify-center backdrop-blur-sm">
-                              <ZoomIn className="w-4 h-4" strokeWidth={1.7} />
-                            </span>
-                          </div>
                         </div>
 
                         <div className="p-2.5 flex items-center justify-between gap-2">
@@ -416,9 +611,14 @@ export function AlbumDetailClient({
                               ? ` ${photo.caption.trim()}`
                               : ""}
                           </span>
-                          <span className="font-label-sm uppercase text-on-surface-variant shrink-0">
-                            {photo.tag}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isVideoMediaItem(photo) && (
+                              <span className="font-label-sm uppercase text-on-surface-variant">
+                                {photo.tag}
+                              </span>
+                            )}
+                            {renderShortlistToggle(photo, originalIndex)}
+                          </div>
                         </div>
                       </article>
                     </FadeContent>
@@ -590,8 +790,11 @@ export function AlbumDetailClient({
       <Lightbox
         isOpen={lightboxOpen}
         albumTitle={album.title}
+        albumSlug={album.slug}
         photos={album.photos}
         currentIndex={lightboxIndex}
+        protectImages={isProtected}
+        watermarkText={resolvedWatermark}
         onClose={() => setLightboxOpen(false)}
         onChangeIndex={setLightboxIndex}
       />

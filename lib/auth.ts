@@ -2,6 +2,20 @@ import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 
+export const DEFAULT_DEVELOPER_EMAIL = "maximilianosorieketon@gmail.com";
+
+export function getDeveloperEmail(): string {
+  return (
+    process.env.DEVELOPER_EMAIL?.trim().toLowerCase() ||
+    DEFAULT_DEVELOPER_EMAIL
+  );
+}
+
+export function isDeveloperEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return email.trim().toLowerCase() === getDeveloperEmail();
+}
+
 export function getAllowedEmails(): string[] {
   const raw = process.env.ALLOWED_EMAILS || "";
   return raw

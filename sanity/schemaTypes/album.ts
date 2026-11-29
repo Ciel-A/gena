@@ -95,6 +95,28 @@ export const albumSchema = defineType({
       readOnly: true,
     }),
     defineField({
+      name: "allowDownload",
+      title: "Permitir descarga a agencias (.ZIP)",
+      type: "boolean",
+      initialValue: false,
+    }),
+    defineField({
+      name: "accessPassword",
+      title: "Contraseña de acceso (Opcional — Embargos / Privados)",
+      type: "string",
+    }),
+    defineField({
+      name: "protectImages",
+      title: "Proteger fotos (marca de agua y bloqueo de clic derecho)",
+      type: "boolean",
+      initialValue: false,
+    }),
+    defineField({
+      name: "watermarkText",
+      title: "Texto de marca de agua (Opcional)",
+      type: "string",
+    }),
+    defineField({
       name: "coverImage",
       title: "Imagen de Portada",
       type: "image",
@@ -115,14 +137,37 @@ export const albumSchema = defineType({
           name: "albumPhoto",
           fields: [
             defineField({
+              name: "mediaType",
+              title: "Tipo de Media",
+              type: "string",
+              options: {
+                list: [
+                  { title: "Fotografía", value: "photo" },
+                  { title: "Video", value: "video" },
+                ],
+              },
+              initialValue: "photo",
+            }),
+            defineField({
               name: "image",
-              title: "Fotografía",
+              title: "Fotografía / Póster",
               type: "image",
               options: { hotspot: true },
             }),
             defineField({
               name: "externalUrl",
-              title: "URL Externa (Opcional)",
+              title: "URL Externa de Imagen (Opcional)",
+              type: "url",
+            }),
+            defineField({
+              name: "videoAsset",
+              title: "Clip de Video Corto (.mp4 / .webm, máx. 4MB)",
+              type: "file",
+              options: { accept: "video/mp4,video/webm" },
+            }),
+            defineField({
+              name: "videoUrl",
+              title: "Link Externo de Video (MP4, Vimeo o YouTube)",
               type: "url",
             }),
             defineField({
