@@ -4,7 +4,7 @@ export type TrackEventType =
   | "comp_card"
   | "booking_click";
 
-const SESSION_PREFIX = "gena-tracked:";
+const SESSION_PREFIX = "atelier-tracked:";
 
 /**
  * Fire-and-forget analytics event.

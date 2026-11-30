@@ -63,16 +63,15 @@ export function AdminGuideModal({
         ctaLabel: "Ir a Mi Perfil y Medidas",
         steps: [
           <>
-            Entrá en <strong>Mi Perfil y Medidas</strong>, subí tus retratos con{" "}
-            <strong>Cambiar Foto Hero</strong> y <strong>Cambiar Polaroid</strong>, y cargá tus medidas.
+            En <strong>Mi Perfil y Medidas → Esenciales</strong>, completá tu{" "}
+            <strong>Nombre artístico</strong>, subí tu <strong>Foto Hero</strong> y sumá un contacto.
           </>,
           <>
-            Sumá tu video opcional en{" "}
-            <strong>Subir clip corto (.MP4 / .WebM · máx 4MB)</strong> y completá tu{" "}
-            <strong>Email de Booking</strong> y <strong>WhatsApp</strong>.
+            Pasá a <strong>Book &amp; Comp Card</strong> si querés cargar tu{" "}
+            <strong>Foto Polaroid</strong>, medidas, Walk Video y las 4 fotos del PDF.
           </>,
           <>
-            Elegí las 4 fotos de tu <strong>Comp Card / Sed Card PDF</strong> y tocá{" "}
+            Mirá cómo queda en la <strong>Vista Previa en Vivo</strong> y tocá{" "}
             <strong>Guardar Perfil y Medidas</strong> arriba a la derecha.
           </>,
         ],
@@ -182,18 +181,18 @@ export function AdminGuideModal({
       ctaLabel: "Ir a Mi Perfil y Medidas",
       steps: [
         <>
-          En <strong>Radar de Disponibilidad &amp; Viajes</strong> actualizá tu{" "}
-          <strong>Ciudad Actual</strong>, y marcá días ocupados en el{" "}
+          En <strong>Agenda &amp; Links</strong> actualizá tu{" "}
+          <strong>Ciudad Actual</strong> y marcá días ocupados en el{" "}
           <strong>Calendario de disponibilidad</strong>.
         </>,
         <>
-          Revisá arriba tus visitas y descargas reales, y mirá tu barra de 100 GB disponibles en{" "}
-          <strong>Mi Perfil y Medidas</strong>.
+          Revisá arriba tus visitas reales y consultá tus 100 GB en{" "}
+          <strong>Sistema → Almacenamiento Disponible</strong>.
         </>,
         <>
-          En <strong>Copia de seguridad</strong>, usá{" "}
+          En <strong>Sistema → Copia de seguridad</strong>, usá{" "}
           <strong>Exportar respaldo (.JSON)</strong> o{" "}
-          <strong>Importar respaldo (.JSON)</strong> para resguardar tus datos en 1 clic.
+          <strong>Importar respaldo (.JSON)</strong> en 1 clic.
         </>,
       ],
     });

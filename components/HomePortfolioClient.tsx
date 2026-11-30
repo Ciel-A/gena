@@ -315,26 +315,52 @@ export function HomePortfolioClient({
   if (isPortfolioFresh) {
     return (
       <div className="flex flex-col w-full">
-        <section className="w-full min-h-[calc(100vh-5rem)] px-margin-mobile md:px-margin py-space-xl flex items-center justify-center bg-surface">
+        <section className="w-full min-h-[calc(100vh-5rem)] px-margin-mobile md:px-margin py-space-lg md:py-space-xl flex items-center justify-center bg-surface glass-transparent-bg">
           <FadeContent>
-            <div className="max-w-2xl mx-auto border border-outline-variant/35 bg-surface-container-lowest p-space-lg md:p-space-xl flex flex-col items-center text-center gap-space-md editorial-card-radius">
-              <div className="w-12 h-px bg-outline-variant" />
-              <span className="font-label-caps uppercase tracking-[0.28em] text-secondary">
-                {t("readyToConfigureKicker")}
-              </span>
-              <h1 className="font-display-editorial uppercase text-on-surface leading-none">
-                {t("readyToConfigureTitle")}
-              </h1>
-              <p className="font-body-lg text-on-surface-variant max-w-lg leading-relaxed">
-                {t("readyToConfigureBody")}
-              </p>
-              <Link
-                href="/admin"
-                className="mt-2 inline-flex items-center gap-2 px-space-md py-3.5 bg-primary text-on-primary hover:bg-secondary hover:text-on-secondary transition-colors font-label-caps uppercase tracking-widest editorial-card-radius"
-              >
-                <span>{t("readyToConfigureCta")}</span>
-                <ArrowUpRight className="w-4 h-4" strokeWidth={1.7} />
-              </Link>
+            <div className="w-full max-w-4xl mx-auto overflow-hidden grid grid-cols-1 md:grid-cols-12 gap-space-lg md:gap-space-xl items-center border border-outline-variant/30 bg-surface-container-lowest p-6 sm:p-10 lg:p-12 editorial-card-radius glass-surface">
+              {/* Architectural Portrait Frame (Never an empty dark hole) */}
+              <div className="md:col-span-5 flex justify-center">
+                <div
+                  aria-hidden="true"
+                  className="w-full max-w-[260px] aspect-[3/4] bg-surface-container-low/55 border border-outline-variant/35 flex flex-col items-center justify-center p-6 text-center editorial-card-radius select-none"
+                >
+                  <svg
+                    viewBox="0 0 80 104"
+                    fill="none"
+                    className="w-20 h-24 stroke-current text-on-surface/25"
+                    strokeWidth="1.15"
+                  >
+                    <circle cx="40" cy="30" r="13" />
+                    <path d="M16 92c2-19 12-30 24-30s22 11 24 30" />
+                  </svg>
+                  <div className="w-8 h-px bg-outline-variant/70 my-3" />
+                  <span className="font-label-sm uppercase tracking-[0.22em] text-on-surface-variant/75">
+                    {t("readyToConfigureTitle")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Clean Editorial Copy & Discreet /admin Link */}
+              <div className="md:col-span-7 min-w-0 flex flex-col items-center md:items-start text-center md:text-left gap-space-sm">
+                <span className="font-label-caps uppercase tracking-[0.26em] text-secondary">
+                  {t("readyToConfigureKicker")}
+                </span>
+                <h1 className="font-headline font-semibold text-3xl sm:text-4xl lg:text-5xl leading-[1.08] tracking-tight break-words uppercase text-on-surface max-w-full">
+                  {t("readyToConfigureTitle")}
+                </h1>
+                <p className="font-body-lg text-on-surface-variant max-w-md leading-relaxed pt-1">
+                  {t("readyToConfigureBody")}
+                </p>
+                <div className="pt-3">
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center gap-1.5 font-label-sm uppercase tracking-[0.2em] text-on-surface-variant hover:text-on-surface border-b border-outline-variant/60 hover:border-on-surface pb-1 transition-colors"
+                  >
+                    <span>{t("readyToConfigureCta")}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  </Link>
+                </div>
+              </div>
             </div>
           </FadeContent>
         </section>
@@ -371,8 +397,8 @@ export function HomePortfolioClient({
 
   return (
     <div className="flex flex-col w-full">
-      {/* 1. Dynamic Editorial Hero Section (split | centered | cinematic) */}
-      {heroLayout === "cinematic" ? (
+      {/* 1. Dynamic Editorial Hero Section (split | centered | cinematic when heroImage exists) */}
+      {heroLayout === "cinematic" && Boolean(heroImage) ? (
         <section className="relative w-full min-h-[calc(100vh-5rem)] bg-black border-b border-outline-variant/25 overflow-hidden flex items-end">
           {heroImage ? (
             <EditorialImage
@@ -486,14 +512,27 @@ export function HomePortfolioClient({
                 />
               </div>
             ) : (
-              <div
-                aria-hidden="true"
-                className="w-full max-w-sm aspect-[3/4] max-h-[56vh] bg-surface-container-low border border-outline-variant/30 flex flex-col items-center justify-center p-8 text-center editorial-card-radius"
-              >
-                <div className="w-10 h-px bg-outline-variant mb-3" />
+              <div className="w-full max-w-sm aspect-[3/4] max-h-[56vh] bg-surface-container-lowest border border-outline-variant/30 flex flex-col items-center justify-center p-8 text-center editorial-card-radius glass-surface">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 80 104"
+                  fill="none"
+                  className="w-16 h-20 stroke-current text-on-surface/25 mb-3"
+                  strokeWidth="1.15"
+                >
+                  <circle cx="40" cy="30" r="13" />
+                  <path d="M16 92c2-19 12-30 24-30s22 11 24 30" />
+                </svg>
                 <span className="font-label-sm uppercase tracking-[0.22em] text-on-surface-variant">
                   {t("heroCoverPending")}
                 </span>
+                <Link
+                  href="/admin"
+                  className="mt-2.5 inline-flex items-center gap-1 font-label-sm uppercase tracking-widest text-secondary hover:text-on-surface underline underline-offset-4 transition-colors"
+                >
+                  <span>/admin</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </Link>
               </div>
             )}
           </div>
@@ -565,14 +604,27 @@ export function HomePortfolioClient({
                   />
                 </div>
               ) : (
-                <div
-                  aria-hidden="true"
-                  className="w-full aspect-[3/4] max-h-[75vh] bg-surface-container-low border border-outline-variant/30 flex flex-col items-center justify-center p-8 text-center editorial-card-radius"
-                >
-                  <div className="w-10 h-px bg-outline-variant mb-3" />
+                <div className="w-full max-w-md aspect-[3/4] max-h-[70vh] bg-surface-container-lowest border border-outline-variant/30 flex flex-col items-center justify-center p-8 text-center editorial-card-radius glass-surface">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 80 104"
+                    fill="none"
+                    className="w-20 h-24 stroke-current text-on-surface/25 mb-3"
+                    strokeWidth="1.15"
+                  >
+                    <circle cx="40" cy="30" r="13" />
+                    <path d="M16 92c2-19 12-30 24-30s22 11 24 30" />
+                  </svg>
                   <span className="font-label-sm uppercase tracking-[0.22em] text-on-surface-variant">
                     {t("heroCoverPending")}
                   </span>
+                  <Link
+                    href="/admin"
+                    className="mt-2.5 inline-flex items-center gap-1 font-label-sm uppercase tracking-widest text-secondary hover:text-on-surface underline underline-offset-4 transition-colors"
+                  >
+                    <span>/admin</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
                 </div>
               )}
             </div>

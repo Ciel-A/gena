@@ -29,7 +29,7 @@ const es = {
 
   // Home
   heroKicker: siteConfig.heroKicker,
-  heroCoverPending: "Portada Principal Pendiente",
+  heroCoverPending: "Portfolio en preparación",
   heroAlt: "Retrato editorial principal de",
   height: "Altura",
   measurementsShort: "Medidas",
@@ -185,11 +185,11 @@ const es = {
   radarNext: "Próximo",
 
   // Fresh Unconfigured Portfolio Welcome State
-  readyToConfigureKicker: "PLANTILLA EDITORIAL OFICIAL",
-  readyToConfigureTitle: "Portfolio listo para configurar",
+  readyToConfigureKicker: "ARCHIVO EDITORIAL OFICIAL",
+  readyToConfigureTitle: "Portfolio en preparación",
   readyToConfigureBody:
-    "Cargá tu perfil, fotografías principales, medidas y primeros álbumes desde el panel de administración para publicar el book oficial.",
-  readyToConfigureCta: "Acceder al Panel (/admin)",
+    "Las fotografías principales, series editoriales y especificaciones se encuentran actualmente en proceso de curaduría.",
+  readyToConfigureCta: "Acceso administración (/admin)",
 
   // Password Gate (/album/[slug])
   privateAccessKicker: "EMBARGO · SERIE PROTEGIDA",
@@ -244,7 +244,7 @@ const en: Record<TranslationKey, string> = {
     "Hi, I'm reaching out about a booking / casting from your official portfolio",
 
   heroKicker: "OFFICIAL PORTFOLIO & ARCHIVE",
-  heroCoverPending: "Main Cover Pending",
+  heroCoverPending: "Portfolio in preparation",
   heroAlt: "Main editorial portrait of",
   height: "Height",
   measurementsShort: "Measurements",
@@ -392,11 +392,11 @@ const en: Record<TranslationKey, string> = {
   radarIn: "in",
   radarNext: "Next",
 
-  readyToConfigureKicker: "OFFICIAL EDITORIAL TEMPLATE",
-  readyToConfigureTitle: "Portfolio ready to configure",
+  readyToConfigureKicker: "OFFICIAL EDITORIAL ARCHIVE",
+  readyToConfigureTitle: "Portfolio in preparation",
   readyToConfigureBody:
-    "Upload your profile, main photographs, measurements and first albums from the admin panel to publish your official book.",
-  readyToConfigureCta: "Open Admin Panel (/admin)",
+    "Main photographs, editorial series and specifications are currently being curated.",
+  readyToConfigureCta: "Admin access (/admin)",
 
   privateAccessKicker: "EMBARGO · PROTECTED SERIES",
   privateAccessTitle: "Private Access",

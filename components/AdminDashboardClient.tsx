@@ -23,6 +23,7 @@ import {
   FileJson,
   Film,
   GripVertical,
+  ImagePlus,
   Link2,
   Loader2,
   Lock,
@@ -42,6 +43,7 @@ import { AdminAppearanceTab } from "./AdminAppearanceTab";
 import { AdminGuideModal } from "./AdminGuideModal";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { AvailabilityRadarPill } from "./AvailabilityRadarPill";
+import { FieldHint } from "./FieldHint";
 import { ThemeToggle } from "./ThemeToggle";
 import { formatCategoryLabel, siteConfig } from "@/lib/siteConfig";
 import {
@@ -293,6 +295,10 @@ export function AdminDashboardClient({
   const [specialtiesText, setSpecialtiesText] = useState(
     initialProfile.specialties.join(", ")
   );
+  const [profileSubTab, setProfileSubTab] = useState<
+    "esenciales" | "book" | "agenda" | "sistema"
+  >("esenciales");
+  const [mobileHeroPreviewOpen, setMobileHeroPreviewOpen] = useState(true);
 
   // Status / Upload / Toast state
   const [uploadingStatus, setUploadingStatus] = useState<string | null>(null);
@@ -504,7 +510,7 @@ export function AdminDashboardClient({
     }
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
     if (progressPrefix) {
-      setUploadingStatus(`${progressPrefix} (Subiendo clip ${sizeMb} MB a Sanity...)`);
+      setUploadingStatus(`${progressPrefix} (Subiendo clip ${sizeMb} MB...)`);
     }
     const formData = new FormData();
     formData.append("file", file);
@@ -518,7 +524,7 @@ export function AdminDashboardClient({
       error?: string;
     };
     if (!res.ok || !data.assetId || !data.url) {
-      throw new Error(data.error || "Error al subir el clip de video a Sanity.");
+      throw new Error(data.error || "Error al subir el clip de video.");
     }
     return { assetId: data.assetId, url: data.url };
   };
@@ -782,7 +788,7 @@ export function AdminDashboardClient({
       if (!res.ok) {
         throw new Error(data.error || "No se pudo guardar el nuevo orden.");
       }
-      showToast("Orden de álbumes actualizado en Sanity");
+      showToast("Orden de álbumes actualizado");
       router.refresh();
     } catch (err) {
       setAlbums(prevAlbums);
@@ -1612,8 +1618,8 @@ export function AdminDashboardClient({
                       CATÁLOGO VACÍO
                     </span>
                     <p className="font-body-md text-on-surface-variant max-w-sm">
-                      Aún no hay álbumes creados en Sanity CMS. Creá el primer
-                      álbum editorial para publicarlo en el portfolio.
+                      Aún no hay álbumes creados. Creá tu primer álbum editorial
+                      para publicarlo en el portfolio.
                     </p>
                     <button
                       type="button"
@@ -2988,17 +2994,18 @@ export function AdminDashboardClient({
           </div>
         ) : (
           /* ==================================================================
-             TAB 2: MI PERFIL Y MEDIDAS (Editorial Profile Singleton Editor)
+             TAB 2: MI PERFIL Y MEDIDAS (4 Clean Sub-Tabs + Live Ghost Preview)
              ================================================================== */
           <form
             onSubmit={handleSaveProfile}
-            className="w-full px-margin-mobile md:px-margin py-space-lg space-y-space-lg"
+            className="w-full px-margin-mobile md:px-margin py-space-lg space-y-space-md"
           >
+            {/* Header + Primary Actions */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-md pb-space-sm border-b border-outline-variant/25">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-on-surface-variant">
                   <span className="font-label-caps uppercase tracking-widest text-secondary">
-                    ATELIER CMS / SINGLETON
+                    ATELIER CMS / PORTFOLIO
                   </span>
                   <span className="text-xs text-outline-variant">/</span>
                   <span className="font-label-caps uppercase tracking-widest text-on-surface">
@@ -3044,75 +3051,630 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
-              {/* Left 5 Cols: Hero & Polaroid Photos + Booking Status */}
-              <div className="lg:col-span-5 space-y-space-md">
-                {/* Hero & Polaroid Cards */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-space-md">
-                  <span className="font-label-caps uppercase tracking-widest text-secondary block">
-                    Fotografías Principales
-                  </span>
+            {/* 4 Compact Sub-Tabs Navigation */}
+            <div
+              role="tablist"
+              aria-label="Secciones de Mi Perfil y Medidas"
+              className="flex flex-wrap items-center gap-1.5 bg-surface-container-low/70 p-1.5 border border-outline-variant/30"
+            >
+              {(
+                [
+                  { id: "esenciales", label: "Esenciales" },
+                  { id: "book", label: "Book & Comp Card" },
+                  { id: "agenda", label: "Agenda & Links" },
+                  { id: "sistema", label: "Sistema" },
+                ] as const
+              ).map((sub) => {
+                const active = profileSubTab === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setProfileSubTab(sub.id)}
+                    className={`flex-1 sm:flex-none px-4 py-2.5 font-label-caps uppercase tracking-wider transition-colors cursor-pointer text-center ${
+                      active
+                        ? "bg-primary text-on-primary"
+                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                );
+              })}
+            </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-                    {/* Hero Photo */}
-                    <div className="space-y-2">
-                      <span className="font-label-sm uppercase text-on-surface-variant block">
-                        Foto Hero (Portada Split 50/50)
-                      </span>
-                      <div className="relative aspect-[3/4] bg-surface-container overflow-hidden border border-outline-variant/30">
-                        {profile.heroImageUrl && (
-                          <EditorialImage
-                            src={profile.heroImageUrl}
-                            alt="Hero Preview"
-                            fill
-                            sizes="240px"
-                            className="object-cover"
-                            style={{
-                              objectPosition: `${profile.heroFocalX ?? 50}% ${profile.heroFocalY ?? 50}%`,
-                            }}
-                          />
-                        )}
-                        {profile.heroImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFocalModalTarget({ type: "profileHero" })
-                            }
-                            title="Ajustar punto focal de Foto Hero"
-                            className="absolute bottom-2 right-2 z-10 bg-black/75 hover:bg-black text-white px-2 py-1 font-label-sm uppercase inline-flex items-center gap-1 cursor-pointer"
+            {/* Hidden File Inputs Kept Mounted So Any Trigger Works Cleanly */}
+            <input
+              ref={heroFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUploadProfileAsset("hero", f);
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={polaroidFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUploadProfileAsset("polaroid", f);
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={walkVideoInputRef}
+              type="file"
+              accept="video/mp4,video/webm"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUploadWalkVideo(f);
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={compCardFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f && compCardSlotPicker !== null) {
+                  void handleUploadCompCardSlotPhoto(compCardSlotPicker, f);
+                }
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={backupFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleSelectBackupFile(f);
+                e.target.value = "";
+              }}
+            />
+
+            {/* ==============================================================
+                SUB-TAB 1: ESENCIALES (Quick Checklist + Inputs + Ghost Preview)
+               ============================================================== */}
+            {profileSubTab === "esenciales" && (() => {
+              const hasName = Boolean(profile.name.trim());
+              const hasHero = Boolean(profile.heroImageUrl.trim());
+              const hasAnyContact = Boolean(
+                profile.contact.email.trim() ||
+                  profile.contact.whatsapp.trim() ||
+                  profile.contact.instagram.trim()
+              );
+              const essentialsCompleted =
+                Number(hasName) + Number(hasHero) + Number(hasAnyContact);
+
+              const liveSpecialties = specialtiesText
+                .split(",")
+                .map((s) => s.trim().toUpperCase())
+                .filter(Boolean);
+              const hasLiveSpecialties = liveSpecialties.length > 0;
+              const liveCity =
+                profile.currentCity?.trim() || profile.bookingLocation.trim();
+              const isAllGhost =
+                !hasName &&
+                !hasHero &&
+                !profile.tagline.trim() &&
+                !hasLiveSpecialties &&
+                !liveCity;
+
+              return (
+                <div className="space-y-space-md">
+                  {/* Auto-collapsing Quick-Start Checklist (Hides automatically at 100%) */}
+                  {essentialsCompleted < 3 && (
+                    <div className="bg-surface-container-lowest border border-outline-variant/40 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span className="font-label-sm uppercase tracking-widest text-secondary mr-1">
+                          Inicio rápido ({essentialsCompleted}/3):
+                        </span>
+
+                        {(
+                          [
+                            { num: 1, label: "Nombre artístico", done: hasName },
+                            { num: 2, label: "Foto Hero", done: hasHero },
+                            {
+                              num: 3,
+                              label: "Al menos un contacto",
+                              done: hasAnyContact,
+                            },
+                          ] as const
+                        ).map((step) => (
+                          <span
+                            key={step.num}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 border font-label-sm uppercase tracking-wider ${
+                              step.done
+                                ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
+                                : "bg-surface-container-low border-outline-variant/35 text-on-surface"
+                            }`}
                           >
-                            <Crosshair className="w-3 h-3" />
-                            <span>Punto Focal</span>
-                          </button>
-                        )}
+                            {step.done ? (
+                              <Check className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                            ) : (
+                              <span className="opacity-65">{step.num}.</span>
+                            )}
+                            <span>
+                              {step.done ? step.label : `${step.label}`}
+                            </span>
+                          </span>
+                        ))}
                       </div>
-                      <input
-                        ref={heroFileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleUploadProfileAsset("hero", f);
-                          e.target.value = "";
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => heroFileInputRef.current?.click()}
-                        className="w-full py-2 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer"
-                      >
-                        Cambiar Foto Hero
-                      </button>
+
+                      <p className="text-xs text-on-surface-variant">
+                        Con estos 3 datos tu portfolio ya queda listo; las demás pestañas son opcionales.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+                    {/* Left 7 Cols on Desktop (order-2 on mobile so preview can sit on top) */}
+                    <div className="order-2 lg:order-1 lg:col-span-7 space-y-space-md">
+                      {/* Card 1: Foto Hero + Identidad & Biografía */}
+                      <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-4">
+                        <span className="font-label-caps uppercase tracking-widest text-secondary block">
+                          Portada &amp; Identidad
+                        </span>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-space-md items-start">
+                          {/* Guided Foto Hero Slot */}
+                          <div className="sm:col-span-4 space-y-2">
+                            <label className="font-label-sm uppercase text-secondary flex items-center">
+                              <span>Foto Hero</span>
+                              <FieldHint text="Retrato principal de bienvenida en la portada de tu web. Se muestra entero sin recortar." />
+                            </label>
+
+                            {hasHero ? (
+                              <div className="relative aspect-[3/4] bg-surface-container overflow-hidden border border-outline-variant/35 group">
+                                <EditorialImage
+                                  src={profile.heroImageUrl}
+                                  alt="Hero Preview"
+                                  fill
+                                  sizes="240px"
+                                  className="object-cover"
+                                  style={{
+                                    objectPosition: `${profile.heroFocalX ?? 50}% ${profile.heroFocalY ?? 50}%`,
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFocalModalTarget({ type: "profileHero" })
+                                  }
+                                  title="Ajustar punto focal de Foto Hero"
+                                  className="absolute bottom-2 right-2 z-10 bg-black/75 hover:bg-black text-white px-2 py-1 font-label-sm uppercase inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Crosshair className="w-3 h-3" />
+                                  <span>Punto Focal</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => heroFileInputRef.current?.click()}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    heroFileInputRef.current?.click();
+                                  }
+                                }}
+                                className="relative aspect-[3/4] border border-dashed border-outline-variant/75 hover:border-primary bg-surface-container-low/35 hover:bg-surface-container-low/75 transition-all flex flex-col items-center justify-center p-4 text-center gap-2.5 cursor-pointer group"
+                              >
+                                <div className="w-10 h-12 border border-outline-variant/60 group-hover:border-primary flex items-center justify-center bg-surface transition-colors">
+                                  <ImagePlus
+                                    className="w-4 h-4 text-secondary group-hover:text-on-surface transition-colors"
+                                    strokeWidth={1.6}
+                                  />
+                                </div>
+                                <span className="font-label-sm uppercase tracking-wider text-on-surface group-hover:text-primary transition-colors leading-snug">
+                                  + Subir foto · Vertical 3:4
+                                </span>
+                              </div>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => heroFileInputRef.current?.click()}
+                              className="w-full py-2 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer transition-colors"
+                            >
+                              {hasHero ? "Cambiar Foto Hero" : "Elegir Foto Hero"}
+                            </button>
+                          </div>
+
+                          {/* Core Identity Fields */}
+                          <div className="sm:col-span-8 space-y-3.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                  <span>Nombre artístico</span>
+                                  <FieldHint text="Título principal de tu portada, barra superior y Comp Card descargable." />
+                                </label>
+                                <input
+                                  type="text"
+                                  value={profile.name}
+                                  placeholder="Ej. ALEX VERA"
+                                  onChange={(e) =>
+                                    setProfile({
+                                      ...profile,
+                                      name: e.target.value,
+                                    })
+                                  }
+                                  className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                  <span>Etiqueta superior</span>
+                                  <FieldHint text="Línea corta en mayúsculas espaciadas arriba de tu nombre en la portada." />
+                                </label>
+                                <input
+                                  type="text"
+                                  value={profile.tagline}
+                                  placeholder="Ej. PORTFOLIO & ARCHIVO OFICIAL"
+                                  onChange={(e) =>
+                                    setProfile({
+                                      ...profile,
+                                      tagline: e.target.value,
+                                    })
+                                  }
+                                  className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                <span>Especialidades</span>
+                                <FieldHint text="Escribilas separadas por coma. Se muestran debajo de tu nombre separadas por puntos (·)." />
+                              </label>
+                              <input
+                                type="text"
+                                value={specialtiesText}
+                                onChange={(e) =>
+                                  setSpecialtiesText(e.target.value)
+                                }
+                                placeholder="Ej. EDITORIAL, PASARELA, CAMPAÑAS, DIRECT"
+                                className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                <span>Biografía</span>
+                                <FieldHint text="Presentación breve sobre tu perfil y experiencia visible en /medidas." />
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={profile.bio}
+                                placeholder="Ej. Modelo editorial y de pasarela con experiencia en campañas de moda, lookbooks de autor y producciones internacionales..."
+                                onChange={(e) =>
+                                  setProfile({ ...profile, bio: e.target.value })
+                                }
+                                className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none resize-none"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                              <div>
+                                <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                  <span>Cita destacada</span>
+                                  <FieldHint text="Frase opcional que destaca como bloque editorial en la página principal." />
+                                </label>
+                                <input
+                                  type="text"
+                                  value={profile.quote.text}
+                                  placeholder="Ej. «Presencia magnética frente a cámara.»"
+                                  onChange={(e) =>
+                                    setProfile({
+                                      ...profile,
+                                      quote: {
+                                        ...profile.quote,
+                                        text: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                                  <span>Fuente de la cita</span>
+                                  <FieldHint text="Nombre de la revista, marca o director de casting." />
+                                </label>
+                                <input
+                                  type="text"
+                                  value={profile.quote.source}
+                                  placeholder="Ej. VOGUE / CASTING DIRECTOR"
+                                  onChange={(e) =>
+                                    setProfile({
+                                      ...profile,
+                                      quote: {
+                                        ...profile.quote,
+                                        source: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card 2: Contacto Directo */}
+                      <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                        <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                          <span>Contacto Directo</span>
+                          <FieldHint text="Activa los botones de booking en el encabezado, /medidas y /links." />
+                        </span>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                              <span>Email</span>
+                              <FieldHint text="Correo oficial para propuestas de agencias y clientes." />
+                            </label>
+                            <input
+                              type="email"
+                              value={profile.contact.email}
+                              placeholder="Ej. booking@dominio.com"
+                              onChange={(e) =>
+                                setProfile({
+                                  ...profile,
+                                  contact: {
+                                    ...profile.contact,
+                                    email: e.target.value,
+                                  },
+                                })
+                              }
+                              className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                              <span>WhatsApp</span>
+                              <FieldHint text="Número con código de país sin '+' ni espacios (ej. 5491123456789)." />
+                            </label>
+                            <input
+                              type="text"
+                              value={profile.contact.whatsapp}
+                              placeholder="Ej. 5491123456789"
+                              onChange={(e) =>
+                                setProfile({
+                                  ...profile,
+                                  contact: {
+                                    ...profile.contact,
+                                    whatsapp: e.target.value,
+                                  },
+                                })
+                              }
+                              className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                              <span>Instagram</span>
+                              <FieldHint text="Podés escribir @usuario o pegar la URL completa de tu perfil." />
+                            </label>
+                            <input
+                              type="text"
+                              value={profile.contact.instagram}
+                              placeholder="Ej. @alexvera"
+                              onChange={(e) =>
+                                setProfile({
+                                  ...profile,
+                                  contact: {
+                                    ...profile.contact,
+                                    instagram: e.target.value,
+                                  },
+                                })
+                              }
+                              className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Polaroid Photo */}
-                    <div className="space-y-2">
-                      <span className="font-label-sm uppercase text-on-surface-variant block">
-                        Foto Polaroid (/medidas)
+                    {/* Right 5 Cols on Desktop (Sticky) / Top Collapsible on Mobile: Live Ghost Hero Preview */}
+                    <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
+                      <div className="border border-outline-variant/40 bg-surface-container-lowest overflow-hidden shadow-sm">
+                        {/* Preview Header Bar */}
+                        <div className="px-3.5 py-2.5 bg-surface-container-low border-b border-outline-variant/30 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-outline-variant/70" />
+                            <span className="w-2 h-2 rounded-full bg-outline-variant/70" />
+                            <span className="ml-1.5 font-label-sm uppercase tracking-widest text-on-surface-variant">
+                              Portada Hero
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 font-label-sm uppercase tracking-wider border ${
+                                isAllGhost
+                                  ? "bg-surface text-on-surface-variant border-outline-variant/50"
+                                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
+                              }`}
+                            >
+                              {isAllGhost
+                                ? "VISTA PREVIA DE EJEMPLO"
+                                : "VISTA PREVIA EN VIVO"}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMobileHeroPreviewOpen((prev) => !prev)
+                              }
+                              className="lg:hidden p-1 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                              aria-label="Alternar vista previa"
+                            >
+                              <ChevronDown
+                                className={`w-4 h-4 transition-transform ${
+                                  mobileHeroPreviewOpen ? "rotate-180" : ""
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Simulated Hero Header Canvas */}
+                        <div
+                          className={`${
+                            mobileHeroPreviewOpen ? "block" : "hidden lg:block"
+                          } p-4 sm:p-5 bg-surface`}
+                        >
+                          {/* Simulated Mini Navbar */}
+                          <div className="pb-3 mb-4 border-b border-outline-variant/25 flex items-center justify-between">
+                            <span
+                              className={`font-headline-md text-xs uppercase tracking-[0.2em] truncate max-w-[160px] ${
+                                hasName
+                                  ? "text-on-surface"
+                                  : "text-on-surface/40"
+                              }`}
+                            >
+                              {profile.name.trim() || "ALEX VERA"}
+                            </span>
+                            <div className="flex items-center gap-2 text-[9px] font-label-sm uppercase tracking-widest text-on-surface-variant/70">
+                              <span>Álbumes</span>
+                              <span>Medidas</span>
+                              <span className="px-2 py-0.5 bg-primary text-on-primary rounded-full">
+                                Contacto
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Simulated Split Hero */}
+                          <div className="grid grid-cols-12 gap-3.5 items-center">
+                            <div className="col-span-7 space-y-2">
+                              <span
+                                className={`block font-label-sm uppercase tracking-[0.22em] text-[10px] ${
+                                  profile.tagline.trim()
+                                    ? "text-secondary"
+                                    : "text-secondary/50"
+                                }`}
+                              >
+                                {profile.tagline.trim() ||
+                                  "PORTFOLIO & ARCHIVO OFICIAL"}
+                              </span>
+
+                              <div
+                                className={`font-headline-lg uppercase leading-none tracking-tight break-words ${
+                                  hasName
+                                    ? "text-on-surface"
+                                    : "text-on-surface/35"
+                                }`}
+                              >
+                                {profile.name.trim() || "ALEX VERA"}
+                              </div>
+
+                              <p
+                                className={`font-label-sm uppercase tracking-[0.16em] text-[10px] leading-relaxed ${
+                                  hasLiveSpecialties
+                                    ? "text-on-surface-variant"
+                                    : "text-on-surface-variant/45"
+                                }`}
+                              >
+                                {hasLiveSpecialties
+                                  ? liveSpecialties.join(" · ")
+                                  : "EDITORIAL · PASARELA · CAMPAÑAS"}
+                              </p>
+
+                              <div className="pt-2 border-t border-outline-variant/25 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                <span
+                                  className={`font-label-sm uppercase tracking-widest text-[10px] truncate ${
+                                    liveCity
+                                      ? "text-on-surface-variant"
+                                      : "text-on-surface-variant/45"
+                                  }`}
+                                >
+                                  {liveCity || "BUENOS AIRES"}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Portrait Preview or Editorial Ghost Silhouette */}
+                            <div className="col-span-5">
+                              <div className="relative aspect-[3/4] w-full bg-surface-container-low border border-outline-variant/35 overflow-hidden flex items-center justify-center p-1.5">
+                                {hasHero ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={profile.heroImageUrl}
+                                    alt={profile.name.trim() || "Vista previa"}
+                                    style={{
+                                      objectPosition: `${profile.heroFocalX ?? 50}% ${profile.heroFocalY ?? 50}%`,
+                                    }}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div
+                                    aria-hidden="true"
+                                    className="w-full h-full flex flex-col items-center justify-center text-on-surface/25 select-none"
+                                  >
+                                    <svg
+                                      viewBox="0 0 80 104"
+                                      fill="none"
+                                      className="w-16 h-20 stroke-current"
+                                      strokeWidth="1.25"
+                                    >
+                                      <circle cx="40" cy="30" r="13" />
+                                      <path d="M16 92c2-19 12-30 24-30s22 11 24 30" />
+                                    </svg>
+                                    <span className="text-[9px] font-label-sm uppercase tracking-[0.2em] mt-1">
+                                      RETRATO 3:4
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* ==============================================================
+                SUB-TAB 2: BOOK & COMP CARD (Polaroid, Medidas, Agencias, Walk Video, Comp Card 4 Fotos)
+               ============================================================== */}
+            {profileSubTab === "book" && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+                {/* Left 5 Cols: Polaroid + Comp Card 4 Photos + Walk Video */}
+                <div className="lg:col-span-5 space-y-space-md">
+                  {/* Guided Polaroid Card */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                        <span>Foto Polaroid (/medidas)</span>
+                        <FieldHint text="Retrato natural / digital que encabeza tu ficha técnica en /medidas." />
                       </span>
-                      <div className="relative aspect-[3/4] bg-surface-container overflow-hidden border border-outline-variant/30">
-                        {profile.polaroidImageUrl && (
+                    </div>
+
+                    <div className="max-w-[240px] space-y-2">
+                      {profile.polaroidImageUrl.trim() ? (
+                        <div className="relative aspect-[3/4] bg-surface-container overflow-hidden border border-outline-variant/35">
                           <EditorialImage
                             src={profile.polaroidImageUrl}
                             alt="Polaroid Preview"
@@ -3123,8 +3685,6 @@ export function AdminDashboardClient({
                               objectPosition: `${profile.polaroidFocalX ?? 50}% ${profile.polaroidFocalY ?? 30}%`,
                             }}
                           />
-                        )}
-                        {profile.polaroidImageUrl && (
                           <button
                             type="button"
                             onClick={() =>
@@ -3136,440 +3696,944 @@ export function AdminDashboardClient({
                             <Crosshair className="w-3 h-3" />
                             <span>Punto Focal</span>
                           </button>
-                        )}
-                      </div>
-                      <input
-                        ref={polaroidFileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleUploadProfileAsset("polaroid", f);
-                          e.target.value = "";
-                        }}
-                      />
+                        </div>
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => polaroidFileInputRef.current?.click()}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              polaroidFileInputRef.current?.click();
+                            }
+                          }}
+                          className="relative aspect-[3/4] border border-dashed border-outline-variant/75 hover:border-primary bg-surface-container-low/35 hover:bg-surface-container-low/75 transition-all flex flex-col items-center justify-center p-4 text-center gap-2.5 cursor-pointer group"
+                        >
+                          <div className="w-10 h-12 border border-outline-variant/60 group-hover:border-primary flex items-center justify-center bg-surface transition-colors">
+                            <ImagePlus
+                              className="w-4 h-4 text-secondary group-hover:text-on-surface transition-colors"
+                              strokeWidth={1.6}
+                            />
+                          </div>
+                          <span className="font-label-sm uppercase tracking-wider text-on-surface group-hover:text-primary transition-colors leading-snug">
+                            + Subir foto · Vertical 3:4
+                          </span>
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => polaroidFileInputRef.current?.click()}
-                        className="w-full py-2 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer"
+                        className="w-full py-2 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer transition-colors"
                       >
-                        Cambiar Polaroid
+                        {profile.polaroidImageUrl.trim()
+                          ? "Cambiar Polaroid"
+                          : "Elegir Polaroid"}
                       </button>
                     </div>
                   </div>
-                </div>
 
-                {/* Booking Availability Box */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-caps uppercase tracking-widest text-secondary">
-                      Estado de Disponibilidad
-                    </span>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={profile.availableForBooking}
-                      onClick={() =>
-                        setProfile({
-                          ...profile,
-                          availableForBooking: !profile.availableForBooking,
-                        })
-                      }
-                      className="inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <span className="font-label-sm uppercase text-on-surface">
-                        {profile.availableForBooking ? "Activa" : "En Pausa"}
+                  {/* Comp Card / Sed Card PDF Customizer (4 Guided Slots) */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                        <span>Comp Card / Sed Card PDF</span>
+                        <FieldHint text="Elegí las 4 fotos que saldrán junto a tus medidas y código QR al descargar el PDF en /medidas." />
                       </span>
-                      <span
-                        className={`w-9 h-4.5 rounded-full relative transition-colors ${
-                          profile.availableForBooking
-                            ? "bg-primary"
-                            : "bg-surface-container-highest"
-                        }`}
+                      <Link
+                        href="/medidas?print=1"
+                        target="_blank"
+                        className="font-label-sm uppercase text-on-surface hover:text-secondary underline underline-offset-4 shrink-0"
                       >
-                        <span
-                          className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
-                            profile.availableForBooking
-                              ? "translate-x-4"
-                              : "translate-x-0"
-                          }`}
-                        />
-                      </span>
-                    </button>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Estado de Booking (Hero &amp; Barra Ticker)
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.bookingStatusText}
-                      placeholder="Ej. DISPONIBLE PARA CAMPAÑAS & PASARELA SS27"
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          bookingStatusText: e.target.value,
-                        })
-                      }
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                    />
-                    <p className="text-xs text-neutral-400 mt-1">
-                      Aparece junto al punto indicador verde en el bloque izquierdo del Hero y en la barra inferior de estado.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Ciudades / Ubicación (Hero &amp; /medidas)
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.bookingLocation}
-                      placeholder="Ej. BUENOS AIRES · PARÍS · MILÁN"
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          bookingLocation: e.target.value,
-                        })
-                      }
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                    />
-                    <p className="text-xs text-neutral-400 mt-1">
-                      Se muestra debajo de tus especialidades en el Hero principal y como etiqueta superior en /medidas.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Radar de Disponibilidad & Viajes (On Tour / Travel Notice) */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div>
-                    <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4" />
-                      <span>Radar de Disponibilidad &amp; Viajes</span>
-                    </span>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      Muestra una píldora editorial en el Hero y en /medidas. Si dejás vacíos los campos de próximo viaje, solo se muestra la ciudad actual. Si Ciudad Actual está vacía, la píldora se oculta.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Estado del Radar
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          {
-                            id: "available",
-                            label: "Disponible",
-                            dot: "bg-emerald-500",
-                          },
-                          {
-                            id: "on_set",
-                            label: "En producción",
-                            dot: "bg-amber-500",
-                          },
-                          {
-                            id: "closed",
-                            label: "Agenda cerrada",
-                            dot: "bg-neutral-400",
-                          },
-                        ] as const
-                      ).map((opt) => {
-                        const currentStatus: AvailabilityStatus =
-                          profile.availabilityStatus || "available";
-                        const active = currentStatus === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
-                              setProfile({
-                                ...profile,
-                                availabilityStatus: opt.id,
-                              })
-                            }
-                            className={`p-2 border text-left transition-colors flex items-center gap-2 cursor-pointer ${
-                              active
-                                ? "border-primary bg-surface-container-low text-on-surface"
-                                : "border-outline-variant/35 text-on-surface-variant hover:text-on-surface"
-                            }`}
-                          >
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`}
-                            />
-                            <span className="font-label-sm uppercase font-semibold truncate">
-                              {opt.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Ciudad Actual
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.currentCity || ""}
-                      placeholder="Ej. Buenos Aires, AR"
-                      onChange={(e) =>
-                        setProfile({ ...profile, currentCity: e.target.value })
-                      }
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Próximo Destino (Opcional)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.upcomingLocation || ""}
-                        placeholder="Ej. Madrid, ES"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            upcomingLocation: e.target.value,
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
+                        Probar PDF ↗
+                      </Link>
                     </div>
 
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Fechas del Viaje (Opcional)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.upcomingDates || ""}
-                        placeholder="Ej. 10 – 18 Mar"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            upcomingDates: e.target.value,
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {Boolean(profile.currentCity?.trim()) && (
-                    <div className="pt-1">
-                      <span className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
-                        Vista previa en vivo
-                      </span>
-                      <AvailabilityRadarPill profile={profile} />
-                    </div>
-                  )}
-                </div>
-
-                {/* Mini Availability Calendar (/medidas) */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
-                        <CalendarDays className="w-4 h-4" />
-                        <span>Calendario de disponibilidad</span>
-                      </span>
-                      <p className="text-xs text-neutral-400 mt-0.5">
-                        Muestra mes actual y siguiente en /medidas. Al tocar un día libre, las agencias pueden proponerte esa fecha por WhatsApp o Email.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={Boolean(profile.showAvailabilityCalendar)}
-                      onClick={() =>
-                        setProfile({
-                          ...profile,
-                          showAvailabilityCalendar:
-                            !profile.showAvailabilityCalendar,
-                        })
-                      }
-                      className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
-                    >
-                      <span className="font-label-sm uppercase text-on-surface-variant">
-                        {profile.showAvailabilityCalendar ? "Visible" : "Oculto"}
-                      </span>
-                      <span
-                        className={`w-9 h-4.5 rounded-full relative transition-colors ${
-                          profile.showAvailabilityCalendar
-                            ? "bg-primary"
-                            : "bg-surface-container-highest"
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
-                            profile.showAvailabilityCalendar
-                              ? "translate-x-4"
-                              : "translate-x-0"
-                          }`}
-                        />
-                      </span>
-                    </button>
-                  </div>
-
-                  <AvailabilityCalendar
-                    mode="admin"
-                    busyDates={profile.busyDates || []}
-                    onChangeBusyDates={(nextBusyDates) =>
-                      setProfile({
-                        ...profile,
-                        busyDates: nextBusyDates,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* Walk Video / Presentación (/medidas) */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
-                        <Film className="w-4 h-4" />
-                        <span>Walk Video / Presentación (/medidas)</span>
-                      </span>
-                      <p className="text-xs text-neutral-400 mt-0.5">
-                        Opcional. Subí un clip corto (.MP4/.WebM máx. 4MB) o pegá un link de Vimeo / YouTube. Si está vacío no se muestra en /medidas.
-                      </p>
-                    </div>
-                    {profile.walkVideoUrl?.trim() && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveWalkVideo}
-                        className="inline-flex items-center gap-1 font-label-sm uppercase text-error hover:opacity-80 cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Eliminar</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Título / Etiqueta del Walk Video
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.walkVideoLabel || ""}
-                      placeholder="Ej. Walk Video 2026"
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          walkVideoLabel: e.target.value,
-                        })
-                      }
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <input
-                      ref={walkVideoInputRef}
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void handleUploadWalkVideo(f);
-                        e.target.value = "";
-                      }}
-                    />
-
-                    <button
-                      type="button"
-                      disabled={Boolean(uploadingStatus)}
-                      onClick={() => walkVideoInputRef.current?.click()}
-                      className="w-full py-2.5 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                      {uploadingStatus?.startsWith("Walk Video") ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{uploadingStatus}</span>
-                        </>
-                      ) : (
-                        <>
-                          <CloudUpload className="w-4 h-4" />
-                          <span>Subir clip corto (.MP4 / .WebM · máx 4MB)</span>
-                        </>
-                      )}
-                    </button>
-
-                    <div>
-                      <label className="block font-label-sm uppercase text-on-surface-variant mb-1">
-                        O pegar link externo (Vimeo, YouTube o .MP4)
-                      </label>
-                      <input
-                        type="url"
-                        value={profile.walkVideoUrl || ""}
-                        placeholder="Ej. https://vimeo.com/123456789 o https://youtu.be/..."
-                        onChange={(e) => {
-                          const nextVal = e.target.value;
-                          setProfile((prev) => ({
-                            ...prev,
-                            walkVideoUrl: nextVal,
-                            walkVideoAsset:
-                              prev.walkVideoAsset?.asset?.url === nextVal
-                                ? prev.walkVideoAsset
-                                : undefined,
-                          }));
-                        }}
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {profile.walkVideoUrl?.trim() && (() => {
-                    const parsedWalk = parseVideoSource(profile.walkVideoUrl);
-                    if (!parsedWalk) return null;
-                    return (
-                      <div className="pt-1">
-                        <span className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
-                          Vista previa activa
+                    {/* Live 4-Photo Composite Layout Preview */}
+                    <div className="grid grid-cols-12 gap-2 bg-surface-container-low/60 p-2.5 border border-outline-variant/30">
+                      {/* Slot 0: Main Left Portrait */}
+                      <div className="col-span-6 flex flex-col gap-1">
+                        <span className="font-label-sm uppercase text-on-surface-variant">
+                          Foto 1 · Principal
                         </span>
-                        <div className="w-full bg-black border border-outline-variant/35 overflow-hidden">
-                          {parsedWalk.kind === "direct" ? (
-                            <video
-                              src={parsedWalk.url}
-                              controls
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="w-full max-h-64 object-contain mx-auto"
-                            />
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() =>
+                            setCompCardSlotPicker((prev) =>
+                              prev === 0 ? null : 0
+                            )
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setCompCardSlotPicker((prev) =>
+                                prev === 0 ? null : 0
+                              );
+                            }
+                          }}
+                          className={`relative aspect-[3/4] overflow-hidden cursor-pointer group transition-all ${
+                            compCardSlotPicker === 0
+                              ? "border border-primary ring-2 ring-primary bg-surface-container"
+                              : resolvedCompCardSlots[0]
+                                ? "border border-outline-variant/40 bg-surface-container"
+                                : "border border-dashed border-outline-variant/75 hover:border-primary bg-surface-container-low/35 hover:bg-surface-container-low/75"
+                          }`}
+                        >
+                          {resolvedCompCardSlots[0] ? (
+                            <>
+                              <EditorialImage
+                                src={resolvedCompCardSlots[0]}
+                                alt="Comp Card Slot 1"
+                                fill
+                                sizes="180px"
+                                className="object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="bg-white text-black font-label-sm uppercase px-2 py-1">
+                                  Cambiar Foto 1
+                                </span>
+                              </div>
+                            </>
                           ) : (
-                            <iframe
-                              src={parsedWalk.embedUrl}
-                              title={profile.walkVideoLabel || "Walk Video"}
-                              allow="fullscreen; picture-in-picture"
-                              allowFullScreen
-                              className="w-full aspect-video border-0"
-                            />
+                            <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-2">
+                              <ImagePlus
+                                className="w-4 h-4 text-secondary group-hover:text-on-surface transition-colors"
+                                strokeWidth={1.6}
+                              />
+                              <span className="font-label-sm uppercase tracking-wider text-on-surface group-hover:text-primary leading-snug">
+                                + Subir foto · Vertical 3:4
+                              </span>
+                            </div>
                           )}
                         </div>
                       </div>
-                    );
-                  })()}
+
+                      {/* Slots 1, 2, 3: Right Grid */}
+                      <div className="col-span-6 flex flex-col justify-between gap-1.5">
+                        <span className="font-label-sm uppercase text-on-surface-variant">
+                          Fotos 2, 3 y 4 · Secundarias
+                        </span>
+                        <div className="grid grid-cols-2 gap-1.5 flex-1">
+                          {[1, 2, 3].map((slotIdx) => {
+                            const hasSlotImg = Boolean(
+                              resolvedCompCardSlots[slotIdx]
+                            );
+                            return (
+                              <div
+                                key={`cc-slot-${slotIdx}`}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() =>
+                                  setCompCardSlotPicker((prev) =>
+                                    prev === slotIdx ? null : slotIdx
+                                  )
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setCompCardSlotPicker((prev) =>
+                                      prev === slotIdx ? null : slotIdx
+                                    );
+                                  }
+                                }}
+                                className={`relative ${
+                                  slotIdx === 1
+                                    ? "col-span-2 aspect-[16/10]"
+                                    : "aspect-[3/4]"
+                                } overflow-hidden cursor-pointer group transition-all ${
+                                  compCardSlotPicker === slotIdx
+                                    ? "border border-primary ring-2 ring-primary bg-surface-container"
+                                    : hasSlotImg
+                                      ? "border border-outline-variant/40 bg-surface-container"
+                                      : "border border-dashed border-outline-variant/75 hover:border-primary bg-surface-container-low/35 hover:bg-surface-container-low/75"
+                                }`}
+                              >
+                                {hasSlotImg ? (
+                                  <>
+                                    <EditorialImage
+                                      src={resolvedCompCardSlots[slotIdx]}
+                                      alt={`Comp Card Slot ${slotIdx + 1}`}
+                                      fill
+                                      sizes="140px"
+                                      className="object-cover"
+                                    />
+                                    <span className="absolute top-1 left-1 bg-black/70 text-white text-[10px] font-label-sm px-1.5 py-0.5 uppercase">
+                                      #{slotIdx + 1}
+                                    </span>
+                                    <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                      <span className="bg-white text-black font-label-sm uppercase px-2 py-0.5 text-[10px]">
+                                        Elegir #{slotIdx + 1}
+                                      </span>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="w-full h-full flex flex-col items-center justify-center p-1.5 text-center gap-1">
+                                    <ImagePlus
+                                      className="w-3.5 h-3.5 text-secondary group-hover:text-on-surface transition-colors"
+                                      strokeWidth={1.6}
+                                    />
+                                    <span className="text-[10px] font-label-sm uppercase tracking-wider text-on-surface group-hover:text-primary leading-tight">
+                                      {slotIdx === 1
+                                        ? "+ Subir foto · 16:10"
+                                        : "+ Subir foto · Vertical 3:4"}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Slot Photo Picker Drawer */}
+                    {compCardSlotPicker !== null && (
+                      <div className="bg-surface-container p-3 border border-outline-variant/40 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-label-sm uppercase text-on-surface">
+                            Seleccionar imagen para Foto #{compCardSlotPicker + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setCompCardSlotPicker(null)}
+                            className="text-on-surface-variant hover:text-on-surface text-xs uppercase cursor-pointer"
+                          >
+                            Cerrar
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => compCardFileInputRef.current?.click()}
+                          className="w-full py-2 px-3 bg-primary text-on-primary font-label-sm uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <CloudUpload className="w-3.5 h-3.5" />
+                          <span>
+                            Subir nueva foto para Slot #{compCardSlotPicker + 1}
+                          </span>
+                        </button>
+
+                        {allLibraryPhotos.length > 0 && (
+                          <div>
+                            <span className="block text-[11px] uppercase text-on-surface-variant mb-1.5">
+                              O elegí una foto ya cargada en tus álbumes:
+                            </span>
+                            <div className="grid grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1">
+                              {allLibraryPhotos.map((item, i) => {
+                                const isCurrent =
+                                  resolvedCompCardSlots[compCardSlotPicker] ===
+                                  item.url;
+                                return (
+                                  <button
+                                    key={`lib-${i}`}
+                                    type="button"
+                                    onClick={() =>
+                                      handleSelectCompCardSlotPhoto(
+                                        compCardSlotPicker,
+                                        item.url
+                                      )
+                                    }
+                                    title={item.label}
+                                    className={`relative aspect-[3/4] overflow-hidden border cursor-pointer ${
+                                      isCurrent
+                                        ? "border-primary ring-2 ring-primary"
+                                        : "border-outline-variant/30 hover:border-on-surface"
+                                    }`}
+                                  >
+                                    <EditorialImage
+                                      src={item.url}
+                                      alt={item.label}
+                                      fill
+                                      sizes="80px"
+                                      className="object-cover"
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Walk Video / Presentación (/medidas) */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <Film className="w-4 h-4" />
+                        <span>Walk Video (/medidas)</span>
+                        <FieldHint text="Opcional. Subí un clip corto (.MP4/.WebM máx. 4MB) o pegá un link de Vimeo / YouTube. Si queda vacío no aparece." />
+                      </span>
+                      {profile.walkVideoUrl?.trim() && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveWalkVideo}
+                          className="inline-flex items-center gap-1 font-label-sm uppercase text-error hover:opacity-80 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Eliminar</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-label-sm uppercase text-secondary mb-1">
+                        Título del video
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.walkVideoLabel || ""}
+                        placeholder="Ej. Walk Video 2026"
+                        onChange={(e) =>
+                          setProfile({
+                            ...profile,
+                            walkVideoLabel: e.target.value,
+                          })
+                        }
+                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(uploadingStatus)}
+                        onClick={() => walkVideoInputRef.current?.click()}
+                        className="w-full py-2.5 px-3 bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 font-label-caps uppercase text-on-surface cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        {uploadingStatus?.startsWith("Walk Video") ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>{uploadingStatus}</span>
+                          </>
+                        ) : (
+                          <>
+                            <CloudUpload className="w-4 h-4" />
+                            <span>Subir clip corto (.MP4 / .WebM · máx 4MB)</span>
+                          </>
+                        )}
+                      </button>
+
+                      <div>
+                        <label className="block font-label-sm uppercase text-on-surface-variant mb-1">
+                          Link externo (Vimeo, YouTube o .MP4)
+                        </label>
+                        <input
+                          type="url"
+                          value={profile.walkVideoUrl || ""}
+                          placeholder="Ej. https://vimeo.com/123456789"
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setProfile((prev) => ({
+                              ...prev,
+                              walkVideoUrl: nextVal,
+                              walkVideoAsset:
+                                prev.walkVideoAsset?.asset?.url === nextVal
+                                  ? prev.walkVideoAsset
+                                  : undefined,
+                            }));
+                          }}
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {profile.walkVideoUrl?.trim() && (() => {
+                      const parsedWalk = parseVideoSource(profile.walkVideoUrl);
+                      if (!parsedWalk) return null;
+                      return (
+                        <div className="pt-1">
+                          <span className="block font-label-sm uppercase text-on-surface-variant mb-1.5">
+                            Vista previa activa
+                          </span>
+                          <div className="w-full bg-black border border-outline-variant/35 overflow-hidden">
+                            {parsedWalk.kind === "direct" ? (
+                              <video
+                                src={parsedWalk.url}
+                                controls
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="w-full max-h-64 object-contain mx-auto"
+                              />
+                            ) : (
+                              <iframe
+                                src={parsedWalk.embedUrl}
+                                title={profile.walkVideoLabel || "Walk Video"}
+                                allow="fullscreen; picture-in-picture"
+                                allowFullScreen
+                                className="w-full aspect-video border-0"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
 
-                {/* Animated Sanity Asset Storage Progress Card */}
+                {/* Right 7 Cols: Measurements Table + Agencies */}
+                <div className="lg:col-span-7 space-y-space-md">
+                  {/* Measurements Grid */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                      <span>Tabla de Medidas</span>
+                      <FieldHint text="Cargalas en sistema métrico (cm / EU). Al cambiar la web a inglés se convierten solas a pies, pulgadas y talle US." />
+                    </span>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {(
+                        [
+                          { key: "height", label: "Altura", placeholder: "Ej. 1.78 m" },
+                          { key: "bust", label: "Busto", placeholder: "Ej. 82 cm" },
+                          { key: "waist", label: "Cintura", placeholder: "Ej. 60 cm" },
+                          { key: "hips", label: "Cadera", placeholder: "Ej. 89 cm" },
+                          { key: "shoes", label: "Calzado", placeholder: "Ej. 39 EU" },
+                          { key: "eyes", label: "Ojos", placeholder: "Ej. Marrones" },
+                          { key: "hair", label: "Pelo", placeholder: "Ej. Castaño" },
+                        ] as const
+                      ).map((field) => (
+                        <div key={field.key}>
+                          <label className="block font-label-sm uppercase text-secondary mb-1">
+                            {field.label}
+                          </label>
+                          <input
+                            type="text"
+                            value={profile.measurements[field.key]}
+                            placeholder={field.placeholder}
+                            onChange={(e) =>
+                              setProfile({
+                                ...profile,
+                                measurements: {
+                                  ...profile.measurements,
+                                  [field.key]: e.target.value,
+                                },
+                              })
+                            }
+                            className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Agencies List */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                        <span>Agencias de Representación</span>
+                        <FieldHint text="Opcional. Se listan en el Home, el modal de contacto y tu Comp Card PDF." />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextAgencies: AgencyItem[] = [
+                            ...profile.agencies,
+                            {
+                              _key: `ag-${Date.now()}`,
+                              city: "",
+                              agencyName: "",
+                            },
+                          ];
+                          setProfile({ ...profile, agencies: nextAgencies });
+                        }}
+                        className="font-label-caps uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Agregar Agencia</span>
+                      </button>
+                    </div>
+
+                    {profile.agencies.length === 0 ? (
+                      <p className="text-xs text-on-surface-variant bg-surface-container-low/40 border border-outline-variant/25 px-3 py-2.5">
+                        Sin agencias cargadas (ideal si trabajás como freelance / direct booking, o tocá Agregar Agencia para sumarlas).
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {profile.agencies.map((ag, idx) => (
+                          <div
+                            key={ag._key || `ag-row-${idx}`}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              type="text"
+                              value={ag.city}
+                              onChange={(e) => {
+                                const copy = [...profile.agencies];
+                                copy[idx] = {
+                                  ...copy[idx],
+                                  city: e.target.value,
+                                };
+                                setProfile({ ...profile, agencies: copy });
+                              }}
+                              placeholder="Ciudad (Ej. PARÍS)"
+                              className="w-1/2 bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={ag.agencyName}
+                              onChange={(e) => {
+                                const copy = [...profile.agencies];
+                                copy[idx] = {
+                                  ...copy[idx],
+                                  agencyName: e.target.value,
+                                };
+                                setProfile({ ...profile, agencies: copy });
+                              }}
+                              placeholder="Agencia (Ej. ELITE)"
+                              className="w-1/2 bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setProfile({
+                                  ...profile,
+                                  agencies: profile.agencies.filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                })
+                              }
+                              className="text-on-surface-variant hover:text-error p-2 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                SUB-TAB 3: AGENDA & LINKS (Estado, Radar, Calendario, /links)
+               ============================================================== */}
+            {profileSubTab === "agenda" && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+                {/* Left 6 Cols: Booking Availability + Travel Radar */}
+                <div className="lg:col-span-6 space-y-space-md">
+                  {/* Booking Availability Box */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                        <span>Estado de Disponibilidad</span>
+                        <FieldHint text="Controla el punto indicador verde y el mensaje de estado en el Hero y la barra inferior." />
+                      </span>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={profile.availableForBooking}
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            availableForBooking: !profile.availableForBooking,
+                          })
+                        }
+                        className="inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span className="font-label-sm uppercase text-on-surface">
+                          {profile.availableForBooking ? "Activa" : "En Pausa"}
+                        </span>
+                        <span
+                          className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                            profile.availableForBooking
+                              ? "bg-primary"
+                              : "bg-surface-container-highest"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                              profile.availableForBooking
+                                ? "translate-x-4"
+                                : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                          <span>Mensaje de estado</span>
+                          <FieldHint text="Texto breve junto al indicador verde en el Hero." />
+                        </label>
+                        <input
+                          type="text"
+                          value={profile.bookingStatusText}
+                          placeholder="Ej. DISPONIBLE SS27"
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              bookingStatusText: e.target.value,
+                            })
+                          }
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-label-sm uppercase text-secondary mb-1 flex items-center">
+                          <span>Ciudades base</span>
+                          <FieldHint text="Mercados principales visibles en el Hero y en /medidas." />
+                        </label>
+                        <input
+                          type="text"
+                          value={profile.bookingLocation}
+                          placeholder="Ej. BUENOS AIRES · MILÁN"
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              bookingLocation: e.target.value,
+                            })
+                          }
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Radar de Disponibilidad & Viajes */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4" />
+                      <span>Radar de Disponibilidad &amp; Viajes</span>
+                      <FieldHint text="Muestra una píldora en el Hero, /medidas y /links con tu ciudad actual y próximo destino. Si Ciudad Actual queda vacía, se oculta." />
+                    </span>
+
+                    <div>
+                      <label className="block font-label-sm uppercase text-secondary mb-1">
+                        Estado del Radar
+                      </label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(
+                          [
+                            {
+                              id: "available",
+                              label: "Disponible",
+                              dot: "bg-emerald-500",
+                            },
+                            {
+                              id: "on_set",
+                              label: "En producción",
+                              dot: "bg-amber-500",
+                            },
+                            {
+                              id: "closed",
+                              label: "Agenda cerrada",
+                              dot: "bg-neutral-400",
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const currentStatus: AvailabilityStatus =
+                            profile.availabilityStatus || "available";
+                          const active = currentStatus === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setProfile({
+                                  ...profile,
+                                  availabilityStatus: opt.id,
+                                })
+                              }
+                              className={`p-2 border text-left transition-colors flex items-center gap-2 cursor-pointer ${
+                                active
+                                  ? "border-primary bg-surface-container-low text-on-surface"
+                                  : "border-outline-variant/35 text-on-surface-variant hover:text-on-surface"
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`}
+                              />
+                              <span className="font-label-sm uppercase font-semibold truncate">
+                                {opt.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-label-sm uppercase text-secondary mb-1">
+                          Ciudad Actual
+                        </label>
+                        <input
+                          type="text"
+                          value={profile.currentCity || ""}
+                          placeholder="Ej. Buenos Aires, AR"
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              currentCity: e.target.value,
+                            })
+                          }
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-label-sm uppercase text-secondary mb-1">
+                          Próximo Destino
+                        </label>
+                        <input
+                          type="text"
+                          value={profile.upcomingLocation || ""}
+                          placeholder="Ej. Madrid, ES"
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              upcomingLocation: e.target.value,
+                            })
+                          }
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-label-sm uppercase text-secondary mb-1">
+                          Fechas del Viaje
+                        </label>
+                        <input
+                          type="text"
+                          value={profile.upcomingDates || ""}
+                          placeholder="Ej. 10 – 18 Mar"
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              upcomingDates: e.target.value,
+                            })
+                          }
+                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {Boolean(profile.currentCity?.trim()) && (
+                      <div className="pt-1">
+                        <AvailabilityRadarPill profile={profile} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right 6 Cols: Availability Calendar + Native Link-in-Bio */}
+                <div className="lg:col-span-6 space-y-space-md">
+                  {/* Mini Availability Calendar (/medidas) */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <CalendarDays className="w-4 h-4" />
+                        <span>Calendario de disponibilidad</span>
+                        <FieldHint text="Muestra mes actual y siguiente en /medidas. Al tocar un día libre, las agencias pueden proponerte booking por WhatsApp o Email." />
+                      </span>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(profile.showAvailabilityCalendar)}
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            showAvailabilityCalendar:
+                              !profile.showAvailabilityCalendar,
+                          })
+                        }
+                        className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                      >
+                        <span className="font-label-sm uppercase text-on-surface-variant">
+                          {profile.showAvailabilityCalendar
+                            ? "Visible"
+                            : "Oculto"}
+                        </span>
+                        <span
+                          className={`w-9 h-4.5 rounded-full relative transition-colors ${
+                            profile.showAvailabilityCalendar
+                              ? "bg-primary"
+                              : "bg-surface-container-highest"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-surface-container-lowest transition-transform ${
+                              profile.showAvailabilityCalendar
+                                ? "translate-x-4"
+                                : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    </div>
+
+                    <AvailabilityCalendar
+                      mode="admin"
+                      busyDates={profile.busyDates || []}
+                      onChangeBusyDates={(nextBusyDates) =>
+                        setProfile({
+                          ...profile,
+                          busyDates: nextBusyDates,
+                        })
+                      }
+                    />
+                  </div>
+
+                  {/* Native Link-in-Bio (/links) Custom Links & Quick Copy */}
+                  <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                        <Link2 className="w-4 h-4" />
+                        <span>Link-in-Bio nativo (/links)</span>
+                        <FieldHint text="Tarjeta vertical para Instagram/TikTok con Portfolio, Medidas, último álbum, WhatsApp y Email automáticos, más hasta 3 links extra." />
+                      </span>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <Link
+                          href="/links"
+                          target="_blank"
+                          className="font-label-sm uppercase text-on-surface hover:text-secondary underline underline-offset-4"
+                        >
+                          Ver /links ↗
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyBioLink()}
+                          className="px-2.5 py-1.5 bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 font-label-sm uppercase tracking-wider text-on-surface cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          {copiedBioLink ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              <span>¡Copiado!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Link2 className="w-3.5 h-3.5" />
+                              <span>Copiar Link-in-Bio (/links)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label-sm uppercase text-secondary">
+                          Links Extra ({(profile.customLinks || []).length}/3)
+                        </span>
+                        {(profile.customLinks || []).length < 3 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const current: CustomBioLink[] = Array.isArray(
+                                profile.customLinks
+                              )
+                                ? profile.customLinks
+                                : [];
+                              if (current.length >= 3) return;
+                              setProfile({
+                                ...profile,
+                                customLinks: [
+                                  ...current,
+                                  {
+                                    _key: `link-${Date.now()}`,
+                                    label: "",
+                                    url: "",
+                                  },
+                                ],
+                              });
+                            }}
+                            className="font-label-sm uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>+ Agregar link extra</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {(profile.customLinks || []).length === 0 ? (
+                        <p className="text-xs text-on-surface-variant bg-surface-container-low/40 border border-outline-variant/25 px-3 py-2">
+                          Sin links extra opcionales (podés sumar prensa, agencia madre o TikTok).
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {(profile.customLinks || []).map((item, idx) => (
+                            <div
+                              key={item._key || `custom-link-${idx}`}
+                              className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface-container-low/50 border border-outline-variant/30 p-2"
+                            >
+                              <input
+                                type="text"
+                                value={item.label}
+                                placeholder="Etiqueta (ej. Nota en Vogue)"
+                                onChange={(e) => {
+                                  const next = [...(profile.customLinks || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    label: e.target.value,
+                                  };
+                                  setProfile({ ...profile, customLinks: next });
+                                }}
+                                className="sm:col-span-5 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={item.url}
+                                placeholder="https://..."
+                                onChange={(e) => {
+                                  const next = [...(profile.customLinks || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    url: e.target.value,
+                                  };
+                                  setProfile({ ...profile, customLinks: next });
+                                }}
+                                className="sm:col-span-6 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = (
+                                    profile.customLinks || []
+                                  ).filter((_, i) => i !== idx);
+                                  setProfile({ ...profile, customLinks: next });
+                                }}
+                                title="Eliminar link"
+                                className="sm:col-span-1 p-1.5 text-on-surface-variant hover:text-error flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                SUB-TAB 4: SISTEMA (Almacenamiento 100GB, Backup .JSON y Zona Dev)
+               ============================================================== */}
+            {profileSubTab === "sistema" && (
+              <div className="max-w-4xl space-y-space-md">
+                {/* Storage Progress Card */}
                 <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Database className="w-4 h-4 text-secondary" strokeWidth={1.6} />
-                      <span className="font-label-caps uppercase tracking-widest text-secondary">
-                        Espacio en Sanity Assets
+                      <Database
+                        className="w-4 h-4 text-secondary"
+                        strokeWidth={1.6}
+                      />
+                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center">
+                        <span>Almacenamiento Disponible</span>
+                        <FieldHint text="Capacidad total incluida para tus fotografías en alta resolución y clips de video." />
                       </span>
                     </div>
                     {storageStats && (
@@ -3644,657 +4708,18 @@ export function AdminDashboardClient({
                   })()}
                 </div>
 
-                {/* Comp Card / Sed Card PDF Customizer (4 Photos + Live Preview) */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-label-caps uppercase tracking-widest text-secondary block">
-                        Comp Card / Sed Card PDF (4 Fotos)
-                      </span>
-                      <p className="text-xs text-neutral-400 mt-0.5">
-                        Elegí las 4 fotografías que aparecerán en tu Comp Card descargable junto a tus medidas y código QR.
-                      </p>
-                    </div>
-                    <Link
-                      href="/medidas?print=1"
-                      target="_blank"
-                      className="font-label-sm uppercase text-on-surface hover:text-secondary underline underline-offset-4 shrink-0"
-                    >
-                      Probar PDF ↗
-                    </Link>
-                  </div>
-
-                  {/* Live 4-Photo Composite Layout Preview */}
-                  <div className="grid grid-cols-12 gap-2 bg-surface-container-low p-2.5 border border-outline-variant/30">
-                    {/* Slot 0: Main Left Portrait */}
-                    <div className="col-span-6 flex flex-col gap-1">
-                      <span className="font-label-sm uppercase text-on-surface-variant">
-                        Foto 1 · Principal
-                      </span>
-                      <div
-                        onClick={() =>
-                          setCompCardSlotPicker((prev) =>
-                            prev === 0 ? null : 0
-                          )
-                        }
-                        className={`relative aspect-[3/4] bg-surface-container overflow-hidden border cursor-pointer group ${
-                          compCardSlotPicker === 0
-                            ? "border-primary ring-2 ring-primary"
-                            : "border-outline-variant/40"
-                        }`}
-                      >
-                        {resolvedCompCardSlots[0] && (
-                          <EditorialImage
-                            src={resolvedCompCardSlots[0]}
-                            alt="Comp Card Slot 1"
-                            fill
-                            sizes="180px"
-                            className="object-cover"
-                          />
-                        )}
-                        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <span className="bg-white text-black font-label-sm uppercase px-2 py-1">
-                            Cambiar Foto 1
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Slots 1, 2, 3: Right Grid */}
-                    <div className="col-span-6 flex flex-col justify-between gap-1.5">
-                      <span className="font-label-sm uppercase text-on-surface-variant">
-                        Fotos 2, 3 y 4 · Secundarias
-                      </span>
-                      <div className="grid grid-cols-2 gap-1.5 flex-1">
-                        {[1, 2, 3].map((slotIdx) => (
-                          <div
-                            key={`cc-slot-${slotIdx}`}
-                            onClick={() =>
-                              setCompCardSlotPicker((prev) =>
-                                prev === slotIdx ? null : slotIdx
-                              )
-                            }
-                            className={`relative ${
-                              slotIdx === 1 ? "col-span-2 aspect-[16/10]" : "aspect-[3/4]"
-                            } bg-surface-container overflow-hidden border cursor-pointer group ${
-                              compCardSlotPicker === slotIdx
-                                ? "border-primary ring-2 ring-primary"
-                                : "border-outline-variant/40"
-                            }`}
-                          >
-                            {resolvedCompCardSlots[slotIdx] && (
-                              <EditorialImage
-                                src={resolvedCompCardSlots[slotIdx]}
-                                alt={`Comp Card Slot ${slotIdx + 1}`}
-                                fill
-                                sizes="140px"
-                                className="object-cover"
-                              />
-                            )}
-                            <span className="absolute top-1 left-1 bg-black/70 text-white text-[10px] font-label-sm px-1.5 py-0.5 uppercase">
-                              #{slotIdx + 1}
-                            </span>
-                            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <span className="bg-white text-black font-label-sm uppercase px-2 py-0.5 text-[10px]">
-                                Elegir #{slotIdx + 1}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Slot Photo Picker Drawer */}
-                  {compCardSlotPicker !== null && (
-                    <div className="bg-surface-container p-3 border border-outline-variant/40 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-label-sm uppercase text-on-surface">
-                          Seleccionar imagen para Foto #{compCardSlotPicker + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setCompCardSlotPicker(null)}
-                          className="text-on-surface-variant hover:text-on-surface text-xs uppercase cursor-pointer"
-                        >
-                          Cerrar
-                        </button>
-                      </div>
-
-                      <input
-                        ref={compCardFileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f && compCardSlotPicker !== null) {
-                            void handleUploadCompCardSlotPhoto(
-                              compCardSlotPicker,
-                              f
-                            );
-                          }
-                          e.target.value = "";
-                        }}
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() => compCardFileInputRef.current?.click()}
-                        className="w-full py-2 px-3 bg-primary text-on-primary font-label-sm uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5"
-                      >
-                        <CloudUpload className="w-3.5 h-3.5" />
-                        <span>Subir nueva foto para Slot #{compCardSlotPicker + 1}</span>
-                      </button>
-
-                      {allLibraryPhotos.length > 0 && (
-                        <div>
-                          <span className="block text-[11px] uppercase text-on-surface-variant mb-1.5">
-                            O elegí una foto ya cargada en tus álbumes:
-                          </span>
-                          <div className="grid grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1">
-                            {allLibraryPhotos.map((item, i) => {
-                              const isCurrent =
-                                resolvedCompCardSlots[compCardSlotPicker] ===
-                                item.url;
-                              return (
-                                <button
-                                  key={`lib-${i}`}
-                                  type="button"
-                                  onClick={() =>
-                                    handleSelectCompCardSlotPhoto(
-                                      compCardSlotPicker,
-                                      item.url
-                                    )
-                                  }
-                                  title={item.label}
-                                  className={`relative aspect-[3/4] overflow-hidden border cursor-pointer ${
-                                    isCurrent
-                                      ? "border-primary ring-2 ring-primary"
-                                      : "border-outline-variant/30 hover:border-on-surface"
-                                  }`}
-                                >
-                                  <EditorialImage
-                                    src={item.url}
-                                    alt={item.label}
-                                    fill
-                                    sizes="80px"
-                                    className="object-cover"
-                                  />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right 7 Cols: Identity, Measurements, Agencies, Quote, Contact */}
-              <div className="lg:col-span-7 space-y-space-md">
-                {/* Identity & Bio */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <span className="font-label-caps uppercase tracking-widest text-secondary block">
-                    Identidad &amp; Biografía
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Nombre Artístico
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.name}
-                        placeholder="Ej. GENA MONTENEGRO"
-                        onChange={(e) =>
-                          setProfile({ ...profile, name: e.target.value })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                      <p className="text-xs text-neutral-400 mt-1">
-                        Título principal gigante de la portada (Hero), encabezado de la web y Comp Card PDF.
-                      </p>
-                    </div>
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Etiqueta Superior Hero (Tagline)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.tagline}
-                        placeholder="Ej. PORTFOLIO & ARCHIVO OFICIAL"
-                        onChange={(e) =>
-                          setProfile({ ...profile, tagline: e.target.value })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                      <p className="text-xs text-neutral-400 mt-1">
-                        Aparece arriba de tu nombre principal en la portada (Hero) en letras mayúsculas espaciadas.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Subtítulo / Especialidades (separadas por coma)
-                    </label>
-                    <input
-                      type="text"
-                      value={specialtiesText}
-                      onChange={(e) => setSpecialtiesText(e.target.value)}
-                      placeholder="Ej. EDITORIAL, PASARELA, CAMPAÑAS, DIRECT"
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                    />
-                    <p className="text-xs text-neutral-400 mt-1">
-                      Se muestra inmediatamente debajo de tu nombre en el Hero, separadas por puntos (·).
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm uppercase text-secondary mb-1">
-                      Biografía Editorial
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={profile.bio}
-                      placeholder="Ej. Modelo editorial y de pasarela con experiencia en campañas de moda, lookbooks de autor y producciones internacionales..."
-                      onChange={(e) =>
-                        setProfile({ ...profile, bio: e.target.value })
-                      }
-                      className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none resize-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Measurements Grid */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <span className="font-label-caps uppercase tracking-widest text-secondary block">
-                    Tabla de Medidas
-                  </span>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {(
-                      [
-                        { key: "height", label: "Altura", placeholder: "Ej. 1.78 m" },
-                        { key: "bust", label: "Busto", placeholder: "Ej. 82 cm" },
-                        { key: "waist", label: "Cintura", placeholder: "Ej. 60 cm" },
-                        { key: "hips", label: "Cadera", placeholder: "Ej. 89 cm" },
-                        { key: "shoes", label: "Calzado", placeholder: "Ej. 39 EU" },
-                        { key: "eyes", label: "Ojos", placeholder: "Ej. Marrones" },
-                        { key: "hair", label: "Pelo", placeholder: "Ej. Castaño Oscuro" },
-                      ] as const
-                    ).map((field) => (
-                      <div key={field.key}>
-                        <label className="block font-label-sm uppercase text-secondary mb-1">
-                          {field.label}
-                        </label>
-                        <input
-                          type="text"
-                          value={profile.measurements[field.key]}
-                          placeholder={field.placeholder}
-                          onChange={(e) =>
-                            setProfile({
-                              ...profile,
-                              measurements: {
-                                ...profile.measurements,
-                                [field.key]: e.target.value,
-                              },
-                            })
-                          }
-                          className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Agencies List */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-caps uppercase tracking-widest text-secondary">
-                      Agencias de Representación
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextAgencies: AgencyItem[] = [
-                          ...profile.agencies,
-                          {
-                            _key: `ag-${Date.now()}`,
-                            city: "",
-                            agencyName: "",
-                          },
-                        ];
-                        setProfile({ ...profile, agencies: nextAgencies });
-                      }}
-                      className="font-label-caps uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Agregar Agencia</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {profile.agencies.map((ag, idx) => (
-                      <div
-                        key={ag._key || `ag-row-${idx}`}
-                        className="flex items-center gap-2"
-                      >
-                        <input
-                          type="text"
-                          value={ag.city}
-                          onChange={(e) => {
-                            const copy = [...profile.agencies];
-                            copy[idx] = { ...copy[idx], city: e.target.value };
-                            setProfile({ ...profile, agencies: copy });
-                          }}
-                          placeholder="Ciudad (Ej: PARÍS)"
-                          className="w-1/2 bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={ag.agencyName}
-                          onChange={(e) => {
-                            const copy = [...profile.agencies];
-                            copy[idx] = {
-                              ...copy[idx],
-                              agencyName: e.target.value,
-                            };
-                            setProfile({ ...profile, agencies: copy });
-                          }}
-                          placeholder="Agencia (Ej: ELITE)"
-                          className="w-1/2 bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setProfile({
-                              ...profile,
-                              agencies: profile.agencies.filter(
-                                (_, i) => i !== idx
-                              ),
-                            })
-                          }
-                          className="text-on-surface-variant hover:text-error p-2 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Quote & Contact */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <span className="font-label-caps uppercase tracking-widest text-secondary block">
-                    Cita Editorial &amp; Contacto Directo
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Cita Destacada (Home)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.quote.text}
-                        placeholder="Ej. «Presencia magnética y versatilidad frente a cámara.»"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            quote: { ...profile.quote, text: e.target.value },
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Fuente de la Cita
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.quote.source}
-                        placeholder="Ej. VOGUE / CASTING DIRECTOR"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            quote: { ...profile.quote, source: e.target.value },
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Email de Booking
-                      </label>
-                      <input
-                        type="email"
-                        value={profile.contact.email}
-                        placeholder="Ej. booking@dominio.com"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            contact: {
-                              ...profile.contact,
-                              email: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        WhatsApp (con código de país)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.contact.whatsapp}
-                        placeholder="Ej. 5491123456789"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            contact: {
-                              ...profile.contact,
-                              whatsapp: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-label-sm uppercase text-secondary mb-1">
-                        Instagram (URL o @usuario)
-                      </label>
-                      <input
-                        type="text"
-                        value={profile.contact.instagram}
-                        placeholder="Ej. @usuario_oficial"
-                        onChange={(e) =>
-                          setProfile({
-                            ...profile,
-                            contact: {
-                              ...profile.contact,
-                              instagram: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full bg-surface-container-low/70 border-b border-outline-variant focus:border-primary px-3 py-2 font-body-md text-on-surface outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Native Link-in-Bio (/links) Custom Links & Quick Copy */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
-                        <Link2 className="w-4 h-4" />
-                        <span>Link-in-Bio nativo (/links)</span>
-                      </span>
-                      <p className="text-xs text-neutral-400 mt-0.5">
-                        Tu tarjeta vertical para Instagram/TikTok incluye automáticamente Portfolio, Medidas &amp; Comp Card, último álbum, WhatsApp y Email, más hasta 3 links extra.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <Link
-                        href="/links"
-                        target="_blank"
-                        className="font-label-sm uppercase text-on-surface hover:text-secondary underline underline-offset-4"
-                      >
-                        Ver /links ↗
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyBioLink()}
-                        className="px-2.5 py-1.5 bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 font-label-sm uppercase tracking-wider text-on-surface cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        {copiedBioLink ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>¡Copiado!</span>
-                          </>
-                        ) : (
-                          <>
-                            <Link2 className="w-3.5 h-3.5" />
-                            <span>Copiar Link-in-Bio (/links)</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label-sm uppercase text-secondary">
-                        Links Extra Opcionales ({(profile.customLinks || []).length}/3)
-                      </span>
-                      {(profile.customLinks || []).length < 3 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const current: CustomBioLink[] = Array.isArray(
-                              profile.customLinks
-                            )
-                              ? profile.customLinks
-                              : [];
-                            if (current.length >= 3) return;
-                            setProfile({
-                              ...profile,
-                              customLinks: [
-                                ...current,
-                                {
-                                  _key: `link-${Date.now()}`,
-                                  label: "",
-                                  url: "",
-                                },
-                              ],
-                            });
-                          }}
-                          className="font-label-sm uppercase text-on-surface hover:text-secondary inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>+ Agregar link extra</span>
-                        </button>
-                      )}
-                    </div>
-
-                    {(profile.customLinks || []).length === 0 ? (
-                      <p className="text-xs text-neutral-400 bg-surface-container-low/50 border border-outline-variant/25 px-3 py-2">
-                        Sin links adicionales. Podés sumar prensa, agencia madre, TikTok o entrevistas.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {(profile.customLinks || []).map((item, idx) => (
-                          <div
-                            key={item._key || `custom-link-${idx}`}
-                            className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface-container-low/50 border border-outline-variant/30 p-2"
-                          >
-                            <input
-                              type="text"
-                              value={item.label}
-                              placeholder="Etiqueta (ej. Nota en Vogue)"
-                              onChange={(e) => {
-                                const next = [...(profile.customLinks || [])];
-                                next[idx] = {
-                                  ...next[idx],
-                                  label: e.target.value,
-                                };
-                                setProfile({ ...profile, customLinks: next });
-                              }}
-                              className="sm:col-span-5 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
-                            />
-                            <input
-                              type="text"
-                              value={item.url}
-                              placeholder="https://..."
-                              onChange={(e) => {
-                                const next = [...(profile.customLinks || [])];
-                                next[idx] = {
-                                  ...next[idx],
-                                  url: e.target.value,
-                                };
-                                setProfile({ ...profile, customLinks: next });
-                              }}
-                              className="sm:col-span-6 bg-surface border border-outline-variant/40 focus:border-primary px-2.5 py-1.5 font-body-md text-on-surface outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = (profile.customLinks || []).filter(
-                                  (_, i) => i !== idx
-                                );
-                                setProfile({ ...profile, customLinks: next });
-                              }}
-                              title="Eliminar link"
-                              className="sm:col-span-1 p-1.5 text-on-surface-variant hover:text-error flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
                 {/* 1-Click Backup Card (Separate from Developer Zone) */}
-                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md space-y-3">
+                <div className="bg-surface-container-lowest border border-outline-variant/35 p-space-md">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5 max-w-xl">
-                      <span className="font-label-caps uppercase tracking-widest text-secondary flex items-center gap-1.5">
-                        <FileJson className="w-4 h-4" />
-                        <span>Copia de seguridad</span>
+                    <div className="flex items-center gap-1.5">
+                      <FileJson className="w-4 h-4 text-secondary" />
+                      <span className="font-label-caps uppercase tracking-widest text-secondary">
+                        Copia de seguridad
                       </span>
-                      <p className="text-xs text-neutral-400">
-                        Descargá o restaurá en 1 clic tu perfil, medidas, diseño y el orden/créditos de todos tus álbumes en un archivo .JSON seguro.
-                      </p>
+                      <FieldHint text="Descargá o restaurá en 1 clic tu perfil, medidas, diseño y el orden/créditos de todos tus álbumes en formato .JSON." />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <input
-                        ref={backupFileInputRef}
-                        type="file"
-                        accept=".json,application/json"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleSelectBackupFile(f);
-                          e.target.value = "";
-                        }}
-                      />
-
                       <button
                         type="button"
                         disabled={exportingBackup || importingBackup}
@@ -4329,7 +4754,10 @@ export function AdminDashboardClient({
                     <div className="flex items-center justify-between gap-4 pb-3.5 border-b border-outline-variant/25">
                       <div className="space-y-0.5">
                         <span className="font-label-caps uppercase tracking-widest text-on-surface flex items-center gap-1.5">
-                          <Lock className="w-3.5 h-3.5 text-secondary" strokeWidth={1.8} />
+                          <Lock
+                            className="w-3.5 h-3.5 text-secondary"
+                            strokeWidth={1.8}
+                          />
                           <span>Bloquear pestaña Apariencia para clientes</span>
                         </span>
                         <p className="text-xs text-neutral-400">
@@ -4372,11 +4800,14 @@ export function AdminDashboardClient({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
                       <div className="space-y-1 max-w-xl">
                         <span className="font-label-caps uppercase tracking-widest text-red-600 dark:text-red-400 flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.8} />
+                          <AlertTriangle
+                            className="w-3.5 h-3.5"
+                            strokeWidth={1.8}
+                          />
                           <span>Zona de Desarrollador — Resetear Plantilla</span>
                         </span>
                         <p className="text-xs text-neutral-400 leading-relaxed">
-                          Visible exclusivamente para tu cuenta de desarrollador ({userEmail}). Elimina todos los álbumes, perfil, medidas, apariencia, métricas y todos los archivos de imagen/video en Sanity para entregar la plantilla limpia en cero.
+                          Visible exclusivamente para tu cuenta de desarrollador ({userEmail}). Elimina todos los álbumes, perfil, medidas, apariencia, métricas y archivos subidos para entregar la plantilla limpia en cero.
                         </p>
                       </div>
 
@@ -4394,7 +4825,7 @@ export function AdminDashboardClient({
                   </div>
                 )}
               </div>
-            </div>
+            )}
           </form>
         )}
       </main>
@@ -4608,8 +5039,8 @@ export function AdminDashboardClient({
                 ¿Eliminar “{albumToDelete.title}”?
               </h3>
               <p className="font-body-md text-on-surface-variant mt-2">
-                Esta acción eliminará el álbum del catálogo publicado en Sanity
-                CMS. No se puede deshacer.
+                Esta acción eliminará el álbum del catálogo publicado. No se
+                puede deshacer.
               </p>
             </div>
 

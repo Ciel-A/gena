@@ -160,7 +160,7 @@ export function AdminAppearanceTab({
   };
 
   // Resolve real portfolio media for the Live Preview (or refined placeholders)
-  const previewBrand = profile.name.trim() || "GENA ATELIER";
+  const previewBrand = profile.name.trim() || "ALEX VERA";
   const previewKicker = profile.tagline.trim() || siteConfig.heroKicker;
   const previewHeroUrl = profile.heroImageUrl.trim() || profile.polaroidImageUrl.trim();
   const previewHeroFx = profile.heroFocalX ?? 50;
@@ -1114,7 +1114,7 @@ export function AdminAppearanceTab({
             <span className="font-label-sm uppercase tracking-wider text-on-surface-variant">
               {hasUnsavedChanges
                 ? "Tenés cambios sin guardar en la vista previa"
-                : "Apariencia sincronizada con Sanity"}
+                : "Apariencia guardada y activa en tu web"}
             </span>
 
             <div className="flex items-center gap-2">
